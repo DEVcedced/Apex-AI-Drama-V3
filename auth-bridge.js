@@ -1,4 +1,11 @@
 import { App } from "@capacitor/app";
+import { SplashScreen } from "@capacitor/splash-screen";
+
+document.addEventListener("DOMContentLoaded", () => {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    SplashScreen.hide({ fadeOutDuration: 120 }).catch(() => {});
+  }));
+}, { once: true });
 
 function deliver(url) {
   if (!url || typeof url !== "string") return;
