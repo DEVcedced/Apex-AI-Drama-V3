@@ -80,13 +80,12 @@ async function apexOpenDramaDetails(drama){
  const list=byId("apexDramaEpisodeList");
  if(!episodes.length){list.innerHTML='<p class="empty-note">No episodes have been published for this drama yet.</p>';return}
  let prices=new Map(),unlocked=new Set();
+ const priceResult=await apexDb.from("apex_episode_coin_prices").select("episode_id,coin_price").in("episode_id",episodes.map(ep=>ep.id));
+ if(priceResult.error){list.innerHTML='<p class="empty-note">Episode prices could not be loaded. Try again.</p>';return}
+ for(const row of priceResult.data||[])prices.set(row.episode_id,Number(row.coin_price)||0);
  if(apexUser){
-  const [priceResult,unlockResult]=await Promise.all([
-   apexDb.from("apex_episode_coin_prices").select("episode_id,coin_price").in("episode_id",episodes.map(ep=>ep.id)),
-   apexDb.from("apex_episode_unlocks").select("episode_id").eq("user_id",apexUser.id).in("episode_id",episodes.map(ep=>ep.id))
-  ]);
-  if(priceResult.error||unlockResult.error){list.innerHTML='<p class="empty-note">Episode access could not be checked. Try again.</p>';return}
-  for(const row of priceResult.data||[])prices.set(row.episode_id,Number(row.coin_price)||0);
+  const unlockResult=await apexDb.from("apex_episode_unlocks").select("episode_id").eq("user_id",apexUser.id).in("episode_id",episodes.map(ep=>ep.id));
+  if(unlockResult.error){list.innerHTML='<p class="empty-note">Your episode ownership could not be checked. Try again.</p>';return}
   for(const row of unlockResult.data||[])unlocked.add(row.episode_id);
  }
  list.innerHTML=episodes.map(ep=>{
