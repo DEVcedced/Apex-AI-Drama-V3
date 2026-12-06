@@ -247,17 +247,20 @@ async function apexProfile(){
  const cont=byId("continueCard");if(data&&cont){cont.querySelector("b").textContent=data.episodes?.dramas?.title||"Continue watching";cont.querySelector("small").textContent="Episode "+(data.episodes?.episode_number||1)+(data.completed?" · Completed":" · Resume");cont.querySelector("button").onclick=()=>apexPlay(data.episode_id,cont.querySelector("b").textContent,data.completed?0:data.last_position_seconds||0)}
 }
 async function apexBoot(){
- apexDb.auth.onAuthStateChange((_event,session)=>{apexUser=session?.user||null;Promise.allSettled([apexProfile(),apexWallet()]);});
+ apexDb.auth.onAuthStateChange((_event,session)=>{
+  apexUser=session?.user||null;
+  void Promise.allSettled([apexProfile(),apexWallet()]);
+ });
  try{
   const {data,error}=await apexDb.auth.getSession();
   if(error)throw error;
   apexUser=data.session?.user||null;
-  if(data.session){
-   const verified=await apexDb.auth.getUser(data.session.access_token);
-   if(!verified.error&&verified.data.user)apexUser=verified.data.user;
-  }
- }catch(error){apexUser=null;apexMessage(error?.message||"Could not restore your APEX session. Sign in again if needed.");}
- await Promise.allSettled([apexLoadDramas(),apexLoadShorts(),apexProfile(),apexWallet()]);
- const profileSignIn=document.querySelector("#profile .profile-panel .primary");if(profileSignIn&&!apexUser)profileSignIn.onclick=()=>location.href="auth.html";
+ }catch(error){
+  apexUser=null;
+  apexMessage(error?.message||"Could not restore your APEX session. Sign in again if needed.");
+ }
+ const profileSignIn=document.querySelector("#profile .profile-panel .primary");
+ if(profileSignIn&&!apexUser)profileSignIn.onclick=()=>location.href="auth.html";
+ void Promise.allSettled([apexLoadDramas(),apexLoadShorts(),apexProfile(),apexWallet()]);
 }
-apexBoot();
+void apexBoot().catch(error=>apexMessage(error?.message||"APEX could not finish starting. Check your connection."));
