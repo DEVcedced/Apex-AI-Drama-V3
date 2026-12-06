@@ -40,6 +40,7 @@ async function handleNativeAuthUrl(rawUrl){
   }
  }catch(error){notice(error.message||"Could not complete the authentication link. Request a new one.");}
 }
+window.handleNativeAuthUrl=handleNativeAuthUrl;
 window.addEventListener("apex:auth-url",event=>handleNativeAuthUrl(event.detail));
 if(window.__apexPendingAuthUrl){const pending=window.__apexPendingAuthUrl;delete window.__apexPendingAuthUrl;handleNativeAuthUrl(pending)}
 function setMode(next){
