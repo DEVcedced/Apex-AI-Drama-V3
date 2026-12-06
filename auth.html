@@ -94,8 +94,9 @@ $("accountForm").addEventListener("submit",async e=>{
 });
 const authQuery=new URLSearchParams(location.search),nativeAuthUrl=authQuery.get("native_auth");
 const recoveryMode=authQuery.get("mode")==="reset"||Boolean(nativeAuthUrl)||location.hash.includes("type=recovery");
+if(nativeAuthUrl)window.__apexNativeAuthPending=true;
 if(recoveryMode&&!nativeAuthUrl)setMode("reset");
 if(nativeAuthUrl)handleNativeAuthUrl(nativeAuthUrl);
 db.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"){setMode("reset")}});
-db.auth.getSession().then(({data})=>{if(data.session&&!recoveryMode)location.href="index.html";});
+db.auth.getSession().then(({data})=>{if(data.session&&!recoveryMode&&!window.__apexNativeAuthPending)location.href="index.html";});
 </script></body></html>
