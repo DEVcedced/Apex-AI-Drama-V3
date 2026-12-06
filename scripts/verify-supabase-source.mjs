@@ -28,6 +28,14 @@ assert.match(auth, /addEventListener\(["']apex:auth-url["'],\s*event\s*=>\s*hand
 assert.match(auth, /processingAuthUrls\.has\(rawUrl\)/);
 assert.match(auth, /processingAuthUrls\.delete\(rawUrl\)/);
 
+const homeListenerIndex = home.indexOf('addEventListener("apex:auth-url"');
+const homeBridgeIndex = home.indexOf('src="auth-bridge.bundle.js"');
+assert.ok(homeListenerIndex >= 0 && homeBridgeIndex > homeListenerIndex, "Home deep-link listener must load before the native bridge.");
+
+const authListenerIndex = auth.indexOf('addEventListener("apex:auth-url"');
+const authBridgeIndex = auth.indexOf('nativeBridgeScript.src="auth-bridge.bundle.js"');
+assert.ok(authListenerIndex >= 0 && authBridgeIndex > authListenerIndex, "Auth deep-link handler must initialize before the native bridge.");
+
 const config = fs.readFileSync("supabase/config.toml", "utf8");
 assert.match(config, /\[functions\.admin-publish-video\][\s\S]*?verify_jwt\s*=\s*false/);
 assert.match(config, /\[functions\.claim-apex-coins\][\s\S]*?verify_jwt\s*=\s*true/);
