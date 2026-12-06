@@ -2,6 +2,12 @@
 -- The p_completed argument remains for API compatibility but is deliberately ignored.
 -- This RPC is for resume/history UX only; never use client-reported progress as proof
 -- of paid engagement or as the basis for coin rewards.
+-- Watch history must be written only through the SECURITY DEFINER RPC below.
+-- Direct authenticated INSERT/UPDATE would bypass its completion validation.
+drop policy if exists "Users update own watch history" on public.apex_watch_history;
+drop policy if exists "Users write own watch history" on public.apex_watch_history;
+revoke insert, update, delete on public.apex_watch_history from anon, authenticated;
+
 create or replace function public.record_apex_episode_view(
   p_episode_id uuid,
   p_position_seconds integer default 0,
