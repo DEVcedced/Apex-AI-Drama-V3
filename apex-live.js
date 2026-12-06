@@ -50,8 +50,9 @@ async function apexLoadDramas(){
 async function apexLoadShorts(){
  const host=document.querySelector(".shorts-grid");if(!host)return;
  const {data,error}=await apexDb.from("apex_shorts").select("id,title,caption,cover_url,clip_start_seconds,clip_end_seconds,episode_id,episodes(id,drama_id,dramas(title,genres))").eq("status","published").order("created_at",{ascending:false});
- if(error){host.innerHTML='<p class="empty-note">Shorts error: '+safeText(error.message)+'</p>';return}
- if(!data?.length){host.innerHTML='<p class="empty-note">No Shorts published yet. Add clips in APEX Studio to fill this feed.</p>';return}
+ const preview=byId("homeShortsPreview");
+ if(error){host.innerHTML='<p class="empty-note">Shorts error: '+safeText(error.message)+'</p>';if(preview)preview.innerHTML='<p class="empty-note">Shorts are temporarily unavailable.</p>';return}
+ if(!data?.length){host.innerHTML='<p class="empty-note">No Shorts published yet. Add clips in APEX Studio to fill this feed.</p>';if(preview)preview.innerHTML='<p class="empty-note">No published Shorts yet.</p>';return}
  const metrics=await Promise.all(data.map(async s=>{
   const [likes,comments,mine]=await Promise.all([
    apexDb.from("apex_short_likes").select("short_id",{count:"exact",head:true}).eq("short_id",s.id),
@@ -64,6 +65,10 @@ async function apexLoadShorts(){
   const m=metrics.find(x=>x.id===s.id)||{likes:0,comments:0,liked:false};
   return '<article class="short-card" style="--c1:#6c505b;'+apexPoster(s.cover_url)+'"><button class="play" data-apex-short="'+safeText(s.id)+'">▶</button><div class="short-actions"><button class="apex-like" data-liked="'+m.liked+'">'+(m.liked?"♥":"♡")+" "+m.likes+'</button><button class="apex-comments">▤ '+m.comments+'</button><button class="apex-share">↗</button></div><div class="short-copy"><b>'+safeText(s.title)+'</b><small>'+safeText(s.caption||s.episodes?.dramas?.title||"APEX Short")+'</small></div></article>';
  }).join("");
+ if(preview){
+  preview.innerHTML=data.slice(0,3).map((s,index)=>'<button class="poster" data-home-short="'+safeText(s.id)+'" style="text-align:left;width:100%;--c1:#6c505b;--c2:#171522;'+apexPoster(s.cover_url)+'"><span class="rank">'+(index+1)+'</span><div><div class="ptext">'+safeText(s.title)+'</div><div class="views">'+safeText(s.caption||"APEX Short")+'</div></div></button>').join("");
+  preview.querySelectorAll("[data-home-short]").forEach(button=>button.onclick=()=>{const short=data.find(item=>item.id===button.dataset.homeShort);if(short)apexPlay(short.episode_id,short.title,short.clip_start_seconds||0,short.clip_end_seconds??null)});
+ }
  data.forEach(s=>{
   const card=host.querySelector('[data-apex-short="'+s.id+'"]').closest(".short-card");
   card.querySelector("[data-apex-short]").onclick=()=>apexPlay(s.episode_id,s.title,s.clip_start_seconds||0,s.clip_end_seconds||null);
