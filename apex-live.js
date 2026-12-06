@@ -8,10 +8,10 @@ function apexMessage(message){if(typeof window.notify==="function")window.notify
 function apexShowPlayer(){if(!byId("apexPlayer")){const shell=document.createElement("div");shell.id="apexPlayer";shell.className="player-modal";shell.innerHTML='<div class="player-shell"><div class="player-head"><b id="apexPlayerTitle">APEX Player</b><button id="apexPlayerClose" class="icon-btn">×</button></div><video id="apexVideo" controls playsinline style="width:100%;max-height:72vh;background:#000;border-radius:12px"></video><p id="apexPlayerStatus" class="empty-note">Preparing secure playback…</p></div>';document.body.appendChild(shell);byId("apexPlayerClose").onclick=()=>{const video=byId("apexVideo");video.pause();video.onloadedmetadata=null;video.ontimeupdate=null;video.onended=null;video.onerror=null;apexSaveProgress(false,true);shell.remove()}}return byId("apexPlayer")}
 async function apexPlay(episodeId,title,start=0,end=null){
  if(!apexUser||apexUser.is_anonymous){apexMessage("Sign in with a registered account to watch. Opening account page.");location.href="auth.html";return}
- const video=byId("apexVideo");
- if(apexActiveEpisode&&video?.getAttribute("src")){video.pause();await apexSaveProgress(false,true)}
+ const existingVideo=byId("apexVideo");
+ if(apexActiveEpisode&&existingVideo?.getAttribute("src")){existingVideo.pause();await apexSaveProgress(false,true)}
  apexActiveEpisode=episodeId;apexLastProgressSave=0;apexCompletedEpisode=null;
- const shell=apexShowPlayer();byId("apexPlayerTitle").textContent=title||"Now playing";byId("apexPlayerStatus").textContent="Requesting a secure video link…";
+ const shell=apexShowPlayer(),video=byId("apexVideo");byId("apexPlayerTitle").textContent=title||"Now playing";byId("apexPlayerStatus").textContent="Requesting a secure video link…";
  video.pause();video.onloadedmetadata=null;video.ontimeupdate=null;video.onended=null;video.onerror=null;video.removeAttribute("src");video.load();
  const {data,error}=await apexDb.functions.invoke("video-playback",{body:{episode_id:episodeId}});
  if(error||!data?.playback_url){byId("apexPlayerStatus").textContent=error?.message||data?.error||"Playback is unavailable.";return}
