@@ -10,9 +10,11 @@ const db=window.supabase.createClient("https://erexgcvbvchossehranl.supabase.co"
 let mode="login";const $=id=>document.getElementById(id);
 function notice(message){$("notice").textContent=message}
 const handledAuthUrls=new Set();
+const processingAuthUrls=new Set();
 async function handleNativeAuthUrl(rawUrl){
  if(typeof rawUrl!=="string"||!rawUrl)return;
- if(handledAuthUrls.has(rawUrl))return;
+ if(handledAuthUrls.has(rawUrl)||processingAuthUrls.has(rawUrl))return;
+ processingAuthUrls.add(rawUrl);
  const task=(async()=>{
   try{
    const url=new URL(rawUrl);
@@ -52,6 +54,8 @@ async function handleNativeAuthUrl(rawUrl){
    }
   }catch(error){
    notice(error.message||"Could not complete the authentication link. Request a new one.");
+  }finally{
+   processingAuthUrls.delete(rawUrl);
   }
  })();
  return task;
