@@ -41,6 +41,6 @@ assert.doesNotMatch(migration, /coalesce\(p_completed/i);
 
 assert.match(migration, /drop policy if exists "Users update own watch history"/i);
 assert.match(migration, /drop policy if exists "Users write own watch history"/i);
-assert.match(migration, /revoke insert, update, delete on public\\.apex_watch_history/i);
+assert.match(migration, /revoke insert, update, delete on public\.apex_watch_history/i);
 
 console.log("Supabase source files and security invariants verified.");
