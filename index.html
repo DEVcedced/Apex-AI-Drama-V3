@@ -39,4 +39,4 @@ document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',(
 function like(button){button.textContent=button.textContent==='♡'?'♥':'♡';button.style.color=button.textContent==='♥'?'#ff7a91':'white'}
 function shareStory(){if(navigator.share){navigator.share({title:'APEX AI DRAMA',text:'Watch short dramas on APEX AI DRAMA.'}).catch(()=>{})}else notify('Share is not available in this browser.')}
 document.getElementById('search').addEventListener('input',e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('#dramaCards .poster').forEach(card=>card.style.display=(card.dataset.title||card.querySelector('.ptext')?.textContent||'').toLowerCase().includes(q)?'flex':'none')});
-</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script src="apex-live.js"></script></body></html>
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script src="auth-bridge.bundle.js"></script><script>window.addEventListener("apex:auth-url",event=>{location.href="auth.html?native_auth="+encodeURIComponent(event.detail)});</script><script src="apex-live.js"></script></body></html>
