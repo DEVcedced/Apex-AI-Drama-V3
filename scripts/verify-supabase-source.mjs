@@ -17,6 +17,17 @@ const auth = fs.readFileSync("auth.html", "utf8");
 assert.match(auth, /supportedOtpTypes\s*=\s*new Set\(\["signup",\s*"invite",\s*"magiclink",\s*"recovery",\s*"email_change"\]\)/);
 assert.match(auth, /verifyOtp\(\{\s*token_hash:\s*tokenHash,\s*type:\s*otpType\s*\}\)/);
 
+const bridge = fs.readFileSync("auth-bridge.js", "utf8");
+assert.match(bridge, /dispatchEvent\(new CustomEvent\("apex:auth-url"/);
+assert.doesNotMatch(bridge, /if \(typeof window\.handleNativeAuthUrl/);
+
+const home = fs.readFileSync("index.html", "utf8");
+assert.match(home, /addEventListener\(["']apex:auth-url["'],\s*event\s*=>\s*\{\s*location\.href=["']auth\.html\?native_auth=/);
+
+assert.match(auth, /addEventListener\(["']apex:auth-url["'],\s*event\s*=>\s*handleNativeAuthUrl\(event\.detail\)/);
+assert.match(auth, /processingAuthUrls\.has\(rawUrl\)/);
+assert.match(auth, /processingAuthUrls\.delete\(rawUrl\)/);
+
 const config = fs.readFileSync("supabase/config.toml", "utf8");
 assert.match(config, /\[functions\.admin-publish-video\][\s\S]*?verify_jwt\s*=\s*false/);
 assert.match(config, /\[functions\.claim-apex-coins\][\s\S]*?verify_jwt\s*=\s*true/);
