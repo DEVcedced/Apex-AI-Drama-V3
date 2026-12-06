@@ -82,7 +82,14 @@ async function apexOpenDramaDetails(drama){
  let prices=new Map(),unlocked=new Set();
  const priceResult=await apexDb.from("apex_episode_coin_prices").select("episode_id,coin_price").in("episode_id",episodes.map(ep=>ep.id));
  if(priceResult.error){list.innerHTML='<p class="empty-note">Episode prices could not be loaded. Try again.</p>';return}
- for(const row of priceResult.data||[])prices.set(row.episode_id,Number(row.coin_price)||0);
+ for(const row of priceResult.data||[]){
+  const price=Number(row.coin_price);
+  if(!Number.isInteger(price)||price<0){list.innerHTML='<p class="empty-note">Episode pricing is invalid. Playback is disabled for safety.</p>';return}
+  prices.set(row.episode_id,price);
+ }
+ if(episodes.some(ep=>!prices.has(ep.id))){
+  list.innerHTML='<p class="empty-note">Episode pricing is not configured. Playback is disabled until the studio fixes it.</p>';return;
+ }
  if(apexUser){
   const unlockResult=await apexDb.from("apex_episode_unlocks").select("episode_id").eq("user_id",apexUser.id).in("episode_id",episodes.map(ep=>ep.id));
   if(unlockResult.error){list.innerHTML='<p class="empty-note">Your episode ownership could not be checked. Try again.</p>';return}
