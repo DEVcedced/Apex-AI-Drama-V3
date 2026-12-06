@@ -77,6 +77,37 @@ async function apexOpenComments(shortId,title){
  else list.innerHTML=data.map(c=>'<div style="padding:11px;border:1px solid #303440;border-radius:12px;background:#191c24"><b style="font-size:12px">APEX viewer</b><p style="margin:5px 0 0;color:#d5d7df;white-space:pre-wrap">'+safeText(c.body)+'</p></div>').join("");
  byId("apexCommentSend").onclick=async()=>{const body=byId("apexCommentText").value.trim();if(!body)return;const button=byId("apexCommentSend");button.disabled=true;const result=await apexDb.from("apex_short_comments").insert({short_id:shortId,user_id:apexUser.id,body});button.disabled=false;if(result.error){apexMessage(result.error.message);return}byId("apexCommentText").value="";await apexOpenComments(shortId,title)};
 }
+
+async function apexOpenWatchlist(){
+ if(!apexUser){location.href="auth.html";return}
+ let modal=byId("apexLibraryModal");
+ if(!modal){modal=document.createElement("div");modal.id="apexLibraryModal";modal.className="player-modal";document.body.appendChild(modal)}
+ modal.innerHTML='<div class="player-shell" style="max-width:720px;max-height:86vh;overflow:auto"><div class="player-head"><b>My watchlist</b><button class="icon-btn" id="apexLibraryClose">×</button></div><div id="apexLibraryItems" style="display:grid;gap:10px"></div></div>';
+ byId("apexLibraryClose").onclick=()=>modal.remove();
+ const host=byId("apexLibraryItems");host.innerHTML='<p class="empty-note">Loading your saved dramas…</p>';
+ const {data,error}=await apexDb.from("watchlist").select("drama_id,created_at,dramas(id,title,genres,poster_url,episodes(id,episode_number,status,duration_seconds))").eq("user_id",apexUser.id).order("created_at",{ascending:false});
+ if(error){host.innerHTML='<p class="empty-note">'+safeText(error.message)+'</p>';return}
+ if(!data?.length){host.innerHTML='<p class="empty-note">Your watchlist is empty. Save a drama from Home to see it here.</p>';return}
+ host.innerHTML=data.map(item=>'<div style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #303440;border-radius:12px;background:#191c24"><div style="flex:1;min-width:0"><b>'+safeText(item.dramas?.title||"Drama")+'</b><div class="empty-note">'+safeText((item.dramas?.genres||[]).join(" · "))+'</div></div><button class="primary" style="margin:0" data-watch-drama="'+safeText(item.drama_id)+'">Watch</button><button class="secondary" style="margin:0" data-remove-drama="'+safeText(item.drama_id)+'">Remove</button></div>').join("");
+ host.querySelectorAll("[data-watch-drama]").forEach(button=>button.onclick=()=>{const item=data.find(x=>x.drama_id===button.dataset.watchDrama),episode=(item?.dramas?.episodes||[]).filter(ep=>ep.status==="published").sort((a,b)=>a.episode_number-b.episode_number)[0];if(!episode){apexMessage("No published episode is available.");return}modal.remove();apexPlay(episode.id,item.dramas.title+" · Episode "+episode.episode_number)});
+ host.querySelectorAll("[data-remove-drama]").forEach(button=>button.onclick=async()=>{button.disabled=true;const {error}=await apexDb.from("watchlist").delete().eq("user_id",apexUser.id).eq("drama_id",button.dataset.removeDrama);if(error){button.disabled=false;apexMessage(error.message);return}await apexOpenWatchlist()});
+}
+async function apexOpenHistory(){
+ if(!apexUser){location.href="auth.html";return}
+ let modal=byId("apexLibraryModal");
+ if(!modal){modal=document.createElement("div");modal.id="apexLibraryModal";modal.className="player-modal";document.body.appendChild(modal)}
+ modal.innerHTML='<div class="player-shell" style="max-width:720px;max-height:86vh;overflow:auto"><div class="player-head"><b>Watch history</b><button class="icon-btn" id="apexLibraryClose">×</button></div><div id="apexLibraryItems" style="display:grid;gap:10px"></div></div>';
+ byId("apexLibraryClose").onclick=()=>modal.remove();
+ const host=byId("apexLibraryItems");host.innerHTML='<p class="empty-note">Loading your watch history…</p>';
+ const {data,error}=await apexDb.from("apex_watch_history").select("episode_id,last_position_seconds,completed,updated_at,episodes(episode_number,status,dramas(title))").eq("user_id",apexUser.id).order("updated_at",{ascending:false}).limit(40);
+ if(error){host.innerHTML='<p class="empty-note">'+safeText(error.message)+'</p>';return}
+ if(!data?.length){host.innerHTML='<p class="empty-note">Your watched episodes will appear here.</p>';return}
+ host.innerHTML=data.map(item=>'<button data-resume-episode="'+safeText(item.episode_id)+'" style="text-align:left;padding:13px;border:1px solid #303440;border-radius:12px;background:#191c24;color:#fff"><b>'+safeText(item.episodes?.dramas?.title||"Drama")+'</b><div class="empty-note">Episode '+Number(item.episodes?.episode_number||1)+' · '+(item.completed?"Completed":"Resume at "+Math.floor(item.last_position_seconds||0)+"s")+'</div></button>').join("");
+ host.querySelectorAll("[data-resume-episode]").forEach(button=>button.onclick=()=>{const item=data.find(x=>x.episode_id===button.dataset.resumeEpisode);if(item?.episodes?.status!=="published"){apexMessage("This episode is no longer available.");return}modal.remove();apexPlay(item.episode_id,item.episodes?.dramas?.title||"Continue watching",item.completed?0:item.last_position_seconds||0)});
+}
+window.apexOpenWatchlist=apexOpenWatchlist;
+window.apexOpenHistory=apexOpenHistory;
+
 async function apexSaveDrama(dramaId){if(!apexUser){location.href="auth.html";return}const {error}=await apexDb.from("watchlist").insert({user_id:apexUser.id,drama_id:dramaId});if(error?.code==="23505")apexMessage("Already in your watchlist.");else if(error)apexMessage(error.message);else apexMessage("Saved to your watchlist.")}
 async function apexWallet(){
  const top=byId("coinTop"),balance=byId("balance"),note=document.querySelector("#rewards .empty-note");
