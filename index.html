@@ -51,4 +51,4 @@ function like(button){button.textContent=button.textContent==='♡'?'♥':'♡';
 function shareStory(){if(navigator.share){navigator.share({title:'APEX AI DRAMA',text:'Watch short dramas on APEX AI DRAMA.'}).catch(()=>{})}else notify('Share is not available in this browser.')}
 document.getElementById('search').addEventListener('input',e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('#dramaCards .poster').forEach(card=>card.style.display=card.dataset.title.toLowerCase().includes(q)?'flex':'none')});
 syncCoins();
-</script></body></html>
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script src="apex-live.js"></script></body></html>
