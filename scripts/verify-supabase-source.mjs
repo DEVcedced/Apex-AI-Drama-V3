@@ -7,6 +7,7 @@ const required = [
   "supabase/functions/video-playback/index.ts",
   "supabase/functions/admin-publish-video/index.ts",
   "supabase/migrations/20261206170000_harden_watch_progress_completion.sql",
+  "supabase/migrations/20261206201000_ledger_daily_coin_claims.sql",
 ];
 
 for (const file of required) {
@@ -114,3 +115,11 @@ assert.ok(notifyFunction.includes("uid !== auth.user.id"));
 assert.ok(notifyFunction.includes("Registered account required"));
 const reportFunction = fs.readFileSync("supabase/functions/send-report-to-telegram/index.ts", "utf8");
 assert.ok(reportFunction.includes('data.user.app_metadata?.role !== "admin"'));
+
+const dailyLedger = fs.readFileSync("supabase/migrations/20261206201000_ledger_daily_coin_claims.sql", "utf8");
+assert.match(dailyLedger, /insert into public\.apex_coin_transactions/i);
+assert.match(dailyLedger, /'daily_reward'/i);
+assert.match(dailyLedger, /on conflict \(user_id, transaction_type, reference_id\) do nothing/i);
+assert.match(dailyLedger, /returning id into v_claim_id/i);
+assert.match(dailyLedger, /grant execute on function public\.claim_apex_daily_checkin\(\) to authenticated/i);
+assert.match(dailyLedger, /revoke all on function public\.claim_apex_daily_checkin\(\) from public, anon/i);
