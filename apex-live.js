@@ -7,7 +7,7 @@ const safeText=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<"
 function apexMessage(message){if(typeof window.notify==="function")window.notify(message);else alert(message)}
 function apexShowPlayer(){if(!byId("apexPlayer")){const shell=document.createElement("div");shell.id="apexPlayer";shell.className="player-modal";shell.innerHTML='<div class="player-shell"><div class="player-head"><b id="apexPlayerTitle">APEX Player</b><button id="apexPlayerClose" class="icon-btn">×</button></div><video id="apexVideo" controls playsinline style="width:100%;max-height:72vh;background:#000;border-radius:12px"></video><p id="apexPlayerStatus" class="empty-note">Preparing secure playback…</p></div>';document.body.appendChild(shell);byId("apexPlayerClose").onclick=()=>{byId("apexVideo").pause();apexSaveProgress(false);shell.remove()}}return byId("apexPlayer")}
 async function apexPlay(episodeId,title,start=0,end=null){
- if(!apexUser){apexMessage("Sign in to watch. Opening account page.");location.href="auth.html";return}
+ if(!apexUser||apexUser.is_anonymous){apexMessage("Sign in with a registered account to watch. Opening account page.");location.href="auth.html";return}
  apexActiveEpisode=episodeId;apexLastProgressSave=0;const shell=apexShowPlayer();byId("apexPlayerTitle").textContent=title||"Now playing";byId("apexPlayerStatus").textContent="Requesting a secure video link…";
  const video=byId("apexVideo");video.pause();video.removeAttribute("src");video.load();
  const {data,error}=await apexDb.functions.invoke("video-playback",{body:{episode_id:episodeId}});
