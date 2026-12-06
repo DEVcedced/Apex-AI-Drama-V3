@@ -73,7 +73,7 @@ assert.match(redemption, /for update/i);
 assert.match(redemption, /revoke all on function public\.redeem_apex_episode\(uuid\) from anon/i);
 assert.match(redemption, /grant execute on function public\.redeem_apex_episode\(uuid\) to authenticated/i);
 const priceConstraint = fs.readFileSync("supabase/migrations/20261206184500_constrain_episode_coin_prices_nonnegative.sql", "utf8");
-assert.match(priceConstraint, /check \\(coin_price >= 0\\)/i);
+assert.match(priceConstraint, /check \(coin_price >= 0\)/i);
 
 
 const player = fs.readFileSync("apex-live.js", "utf8");
