@@ -14,8 +14,8 @@ for (const file of required) {
 }
 
 const auth = fs.readFileSync("auth.html", "utf8");
-assert.match(auth, /supportedOtpTypes\\s*=\\s*new Set\(\["signup", "invite", "magiclink", "recovery", "email_change"\]\)/);
-assert.match(auth, /verifyOtp\(\{ token_hash: tokenHash, type: otpType \}\)/);
+assert.match(auth, /supportedOtpTypes\s*=\s*new Set\(\["signup", "invite", "magiclink", "recovery", "email_change"\]\)/);
+assert.match(auth, /verifyOtp\(\{\s*token_hash:\s*tokenHash,\s*type:\s*otpType\s*\}\)/);
 
 const config = fs.readFileSync("supabase/config.toml", "utf8");
 assert.match(config, /\[functions\.admin-publish-video\][\s\S]*?verify_jwt\s*=\s*false/);
