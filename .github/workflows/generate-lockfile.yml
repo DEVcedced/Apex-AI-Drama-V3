@@ -34,7 +34,7 @@ jobs:
       - name: Generate lockfile
         run: npm install --package-lock-only --no-audit --no-fund
 
-      - name: Install exactly from lockfile
+      - name: Confirm lockfile exists\n        run: test -s package-lock.json\n\n      - name: Install exactly from lockfile
         run: npm ci --no-audit --no-fund
 
       - name: Verify source
