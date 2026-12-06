@@ -1,22 +1,38 @@
 const APEX_URL="https://erexgcvbvchossehranl.supabase.co";
 const APEX_KEY="sb_publishable_UcEBz_Hgbbc4MDbLxmB-NA_0-7Et4iu";
 const apexDb=window.supabase.createClient(APEX_URL,APEX_KEY);
-let apexUser=null,apexDramas=[],apexActiveEpisode=null,apexLastProgressSave=0;
+let apexUser=null,apexDramas=[],apexActiveEpisode=null,apexLastProgressSave=0,apexCompletedEpisode=null,apexProgressWrite=Promise.resolve();
 const byId=id=>document.getElementById(id);
 const safeText=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 function apexMessage(message){if(typeof window.notify==="function")window.notify(message);else alert(message)}
-function apexShowPlayer(){if(!byId("apexPlayer")){const shell=document.createElement("div");shell.id="apexPlayer";shell.className="player-modal";shell.innerHTML='<div class="player-shell"><div class="player-head"><b id="apexPlayerTitle">APEX Player</b><button id="apexPlayerClose" class="icon-btn">×</button></div><video id="apexVideo" controls playsinline style="width:100%;max-height:72vh;background:#000;border-radius:12px"></video><p id="apexPlayerStatus" class="empty-note">Preparing secure playback…</p></div>';document.body.appendChild(shell);byId("apexPlayerClose").onclick=()=>{byId("apexVideo").pause();apexSaveProgress(false);shell.remove()}}return byId("apexPlayer")}
+function apexShowPlayer(){if(!byId("apexPlayer")){const shell=document.createElement("div");shell.id="apexPlayer";shell.className="player-modal";shell.innerHTML='<div class="player-shell"><div class="player-head"><b id="apexPlayerTitle">APEX Player</b><button id="apexPlayerClose" class="icon-btn">×</button></div><video id="apexVideo" controls playsinline style="width:100%;max-height:72vh;background:#000;border-radius:12px"></video><p id="apexPlayerStatus" class="empty-note">Preparing secure playback…</p></div>';document.body.appendChild(shell);byId("apexPlayerClose").onclick=()=>{const video=byId("apexVideo");video.pause();video.onloadedmetadata=null;video.ontimeupdate=null;video.onended=null;video.onerror=null;apexSaveProgress(false,true);shell.remove()}}return byId("apexPlayer")}
 async function apexPlay(episodeId,title,start=0,end=null){
  if(!apexUser||apexUser.is_anonymous){apexMessage("Sign in with a registered account to watch. Opening account page.");location.href="auth.html";return}
- apexActiveEpisode=episodeId;apexLastProgressSave=0;const shell=apexShowPlayer();byId("apexPlayerTitle").textContent=title||"Now playing";byId("apexPlayerStatus").textContent="Requesting a secure video link…";
- const video=byId("apexVideo");video.pause();video.removeAttribute("src");video.load();
+ const video=byId("apexVideo");
+ if(apexActiveEpisode&&video?.getAttribute("src")){video.pause();await apexSaveProgress(false,true)}
+ apexActiveEpisode=episodeId;apexLastProgressSave=0;apexCompletedEpisode=null;
+ const shell=apexShowPlayer();byId("apexPlayerTitle").textContent=title||"Now playing";byId("apexPlayerStatus").textContent="Requesting a secure video link…";
+ video.pause();video.onloadedmetadata=null;video.ontimeupdate=null;video.onended=null;video.onerror=null;video.removeAttribute("src");video.load();
  const {data,error}=await apexDb.functions.invoke("video-playback",{body:{episode_id:episodeId}});
  if(error||!data?.playback_url){byId("apexPlayerStatus").textContent=error?.message||data?.error||"Playback is unavailable.";return}
- video.src=data.playback_url;video.onloadedmetadata=()=>{video.currentTime=Number(start)||0;byId("apexPlayerStatus").textContent="Secure stream · temporary playback link";video.play().catch(()=>{})};
- video.ontimeupdate=()=>{if(end&&video.currentTime>=end){video.pause();apexSaveProgress(true)}else if(Math.floor(video.currentTime)%15===0)apexSaveProgress(false)};
- video.onended=()=>apexSaveProgress(true);
+ video.src=data.playback_url;
+ video.onloadedmetadata=()=>{const duration=Number(video.duration)||0,requested=Math.max(0,Number(start)||0);video.currentTime=duration?Math.min(requested,Math.max(0,duration-0.25)):requested;byId("apexPlayerStatus").textContent="Secure stream · temporary playback link";video.play().catch(()=>{})};
+ video.ontimeupdate=()=>{if(end!==null&&Number.isFinite(Number(end))&&Number(end)>0&&video.currentTime>=Number(end)){video.pause();apexSaveProgress(true,true)}else if(Math.floor(video.currentTime)%15===0)apexSaveProgress(false)};
+ video.onended=()=>apexSaveProgress(true,true);
+ video.onerror=()=>{byId("apexPlayerStatus").textContent="The video stream could not be loaded. Close the player and try again."};
 }
-async function apexSaveProgress(completed){if(!apexUser||!apexActiveEpisode||!byId("apexVideo"))return;const position=Math.floor(byId("apexVideo").currentTime||0);if(!completed&&position-apexLastProgressSave<15)return;apexLastProgressSave=position;await apexDb.rpc("record_apex_episode_view",{p_episode_id:apexActiveEpisode,p_position_seconds:position,p_completed:completed})}
+async function apexSaveProgress(completed,force=false){
+ const video=byId("apexVideo"),episodeId=apexActiveEpisode;
+ if(!apexUser||!episodeId||!video)return;
+ const position=Math.max(0,Math.floor(video.currentTime||0));
+ if(!completed&&!force&&position-apexLastProgressSave<15)return;
+ if(completed&&apexCompletedEpisode===episodeId)return;
+ apexLastProgressSave=position;if(completed)apexCompletedEpisode=episodeId;
+ const write=()=>apexDb.rpc("record_apex_episode_view",{p_episode_id:episodeId,p_position_seconds:position,p_completed:Boolean(completed)});
+ apexProgressWrite=apexProgressWrite.catch(()=>{}).then(write);
+ const {error}=await apexProgressWrite;
+ if(error){if(completed&&apexCompletedEpisode===episodeId)apexCompletedEpisode=null;apexMessage("Watch progress could not be saved. Check your connection.");}
+}
 function apexEpisode(drama){return (drama.episodes||[]).filter(ep=>ep.status==="published").sort((a,b)=>a.episode_number-b.episode_number)[0]||null}
 function apexPoster(url){return url&&/^https:\/\//i.test(url)?'background-image:linear-gradient(0deg,#050609e8,transparent 78%),url("'+url.replace(/["\\]/g,"")+'");background-size:cover;background-position:center;':""}
 async function apexLoadDramas(){
