@@ -30,6 +30,9 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Verify Supabase source and security invariants
+        run: npm run verify:supabase
+
       - name: Prepare web assets
         run: |
           mkdir -p www
