@@ -88,3 +88,7 @@ console.log("Supabase source files and security invariants verified.");
 const privilegeHardening = fs.readFileSync("supabase/migrations/20261206190000_harden_public_table_privileges.sql", "utf8");
 assert.match(privilegeHardening, /revoke truncate, references, trigger[\\s\\S]*from anon, authenticated/i);
 assert.match(privilegeHardening, /alter default privileges for role postgres in schema public[\\s\\S]*revoke truncate, references, trigger/i);
+
+const anonWriteHardening = fs.readFileSync("supabase/migrations/20261206191000_revoke_anon_public_table_writes.sql", "utf8");
+assert.match(anonWriteHardening, /revoke insert, update, delete on all tables in schema public from anon/i);
+assert.match(anonWriteHardening, /alter default privileges for role postgres in schema public[\\s\\S]*revoke insert, update, delete on tables from anon/i);
