@@ -246,6 +246,33 @@ async function apexProfile(){
  const {data}=await apexDb.from("apex_watch_history").select("episode_id,last_position_seconds,completed,episodes(episode_number,dramas(title))").eq("user_id",apexUser.id).order("updated_at",{ascending:false}).limit(1).maybeSingle();
  const cont=byId("continueCard");if(data&&cont){cont.querySelector("b").textContent=data.episodes?.dramas?.title||"Continue watching";cont.querySelector("small").textContent="Episode "+(data.episodes?.episode_number||1)+(data.completed?" · Completed":" · Resume");cont.querySelector("button").onclick=()=>apexPlay(data.episode_id,cont.querySelector("b").textContent,data.completed?0:data.last_position_seconds||0)}
 }
+
+async function apexOpenSettings(){
+ if(!apexUser){location.href="auth.html";return}
+ let modal=byId("apexSettingsModal");
+ if(!modal){modal=document.createElement("div");modal.id="apexSettingsModal";modal.className="player-modal";document.body.appendChild(modal)}
+ modal.innerHTML='<div class="player-shell" style="max-width:560px;max-height:88vh;overflow:auto"><div class="player-head"><b>Account settings</b><button class="icon-btn" id="apexSettingsClose" aria-label="Close settings">×</button></div><p class="empty-note">Manage your APEX STREAM account securely.</p><label style="display:block;margin:16px 0 6px;color:#c7cbd4;font-size:12px">Signed-in email</label><input id="apexSettingsEmail" type="email" readonly style="width:100%;padding:12px;border:1px solid #343844;border-radius:10px;background:#191c24;color:#aeb3bf"><h3 style="margin:22px 0 6px">Change password</h3><p class="empty-note">Confirm your current password before choosing a new one.</p><form id="apexPasswordForm" style="display:grid;gap:10px;margin-top:12px"><input id="apexCurrentPassword" type="password" autocomplete="current-password" minlength="8" required placeholder="Current password" style="width:100%;padding:12px;border:1px solid #343844;border-radius:10px;background:#0c0e13;color:#fff"><input id="apexNewPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="New password (at least 8 characters)" style="width:100%;padding:12px;border:1px solid #343844;border-radius:10px;background:#0c0e13;color:#fff"><input id="apexConfirmPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Confirm new password" style="width:100%;padding:12px;border:1px solid #343844;border-radius:10px;background:#0c0e13;color:#fff"><button id="apexPasswordSave" class="primary" type="submit" style="margin:0">Update password</button><p id="apexSettingsStatus" class="empty-note" role="status"></p></form></div>';
+ byId("apexSettingsClose").onclick=()=>modal.remove();
+ byId("apexSettingsEmail").value=apexUser.email||"";
+ byId("apexPasswordForm").onsubmit=async event=>{
+  event.preventDefault();
+  const current=byId("apexCurrentPassword").value,newPassword=byId("apexNewPassword").value,confirm=byId("apexConfirmPassword").value,status=byId("apexSettingsStatus"),button=byId("apexPasswordSave");
+  if(newPassword.length<8){status.textContent="Use at least 8 characters for the new password.";return}
+  if(newPassword!==confirm){status.textContent="The new passwords do not match.";return}
+  if(newPassword===current){status.textContent="Choose a new password different from the current password.";return}
+  button.disabled=true;status.textContent="Verifying your account…";
+  try{
+   const verified=await apexDb.auth.signInWithPassword({email:apexUser.email,password:current});
+   if(verified.error)throw new Error("Current password could not be verified. Check it and try again.");
+   const updated=await apexDb.auth.updateUser({password:newPassword});
+   if(updated.error)throw updated.error;
+   byId("apexPasswordForm").reset();status.textContent="Password updated. Your account remains signed in.";
+  }catch(error){status.textContent=error?.message||"Password update failed. Try again."}
+  finally{button.disabled=false}
+ };
+}
+window.apexOpenSettings=apexOpenSettings;
+
 async function apexBoot(){
  apexDb.auth.onAuthStateChange((_event,session)=>{apexUser=session?.user||null;Promise.allSettled([apexProfile(),apexWallet()]);});
  try{
