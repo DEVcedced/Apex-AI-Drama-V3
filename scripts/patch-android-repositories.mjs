@@ -1,17 +1,39 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const file = path.resolve("android/settings.gradle");
-if (!fs.existsSync(file)) throw new Error("Android settings.gradle was not generated.");
-let source = fs.readFileSync(file, "utf8");
 const mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }';
-if (!source.includes("maven-central.storage-download.googleapis.com")) {
+const settingsPath = path.resolve("android/settings.gradle");
+const rootBuildPath = path.resolve("android/build.gradle");
+
+function patchRepositories(file, { buildscriptOnly = false } = {}) {
+  if (!fs.existsSync(file)) return 0;
+  let source = fs.readFileSync(file, "utf8");
+  if (source.includes("maven-central.storage-download.googleapis.com")) return 0;
+
+  if (buildscriptOnly) {
+    const start = source.indexOf("buildscript");
+    if (start < 0) return 0;
+    const repoIndex = source.indexOf("repositories", start);
+    if (repoIndex < 0) return 0;
+    const braceIndex = source.indexOf("{", repoIndex);
+    if (braceIndex < 0) throw new Error(`Malformed repositories block in ${file}`);
+    source = source.slice(0, braceIndex + 1) + "\n        " + mirror + source.slice(braceIndex + 1);
+    fs.writeFileSync(file, source);
+    return 1;
+  }
+
   let count = 0;
   source = source.replace(/repositories\s*\{/g, (block) => {
     count += 1;
     return block + "\n        " + mirror;
   });
-  if (count < 2) throw new Error("Expected pluginManagement and dependency repositories in settings.gradle; refusing an incomplete repository patch.");
-  fs.writeFileSync(file, source);
+  if (count > 0) fs.writeFileSync(file, source);
+  return count;
 }
-console.log("Configured Google-hosted Maven Central mirror before standard repositories to reduce Maven Central 429 build failures.");
+
+const settingsCount = patchRepositories(settingsPath);
+if (settingsCount < 1) {
+  throw new Error("No repositories block found in Android settings.gradle; refusing to build without the Maven Central mirror.");
+}
+const buildscriptCount = patchRepositories(rootBuildPath, { buildscriptOnly: true });
+console.log(`Configured Maven Central mirror in ${settingsCount} settings repository block(s) and ${buildscriptCount} buildscript block(s).`);
