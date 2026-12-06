@@ -7,7 +7,10 @@
     "android:sync": "cap sync android",
     "android:build:bridge": "esbuild auth-bridge.js --bundle --format=iife --outfile=www/auth-bridge.bundle.js",
     "verify:supabase": "node scripts/verify-supabase-source.mjs",
-    "verify:source": "npm run verify:supabase && esbuild apex-live.js --outfile=/tmp/apex-live-check.js"
+    "verify:source": "npm run verify:supabase && npm run verify:branding && esbuild apex-live.js --outfile=/tmp/apex-live-check.js",
+    "android:brand": "node scripts/patch-android-branding.mjs",
+    "android:repositories": "node scripts/patch-android-repositories.mjs",
+    "verify:branding": "node scripts/verify-branding.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
