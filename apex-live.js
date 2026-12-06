@@ -16,7 +16,7 @@ async function apexPlay(episodeId,title,start=0,end=null){
  video.ontimeupdate=()=>{if(end&&video.currentTime>=end){video.pause();apexSaveProgress(true)}else if(Math.floor(video.currentTime)%15===0)apexSaveProgress(false)};
  video.onended=()=>apexSaveProgress(true);
 }
-async function apexSaveProgress(completed){if(!apexUser||!apexActiveEpisode||!byId("apexVideo"))return;const position=Math.floor(byId("apexVideo").currentTime||0);if(!completed&&position-apexLastProgressSave<15)return;apexLastProgressSave=position;await apexDb.from("apex_watch_history").upsert({user_id:apexUser.id,episode_id:apexActiveEpisode,last_position_seconds:position,completed},{onConflict:"user_id,episode_id"})}
+async function apexSaveProgress(completed){if(!apexUser||!apexActiveEpisode||!byId("apexVideo"))return;const position=Math.floor(byId("apexVideo").currentTime||0);if(!completed&&position-apexLastProgressSave<15)return;apexLastProgressSave=position;await apexDb.rpc("record_apex_episode_view",{p_episode_id:apexActiveEpisode,p_position_seconds:position,p_completed:completed})}
 function apexEpisode(drama){return (drama.episodes||[]).filter(ep=>ep.status==="published").sort((a,b)=>a.episode_number-b.episode_number)[0]||null}
 function apexPoster(url){return url&&/^https:\/\//i.test(url)?'background-image:linear-gradient(0deg,#050609e8,transparent 78%),url("'+url.replace(/["\\]/g,"")+'");background-size:cover;background-position:center;':""}
 async function apexLoadDramas(){
@@ -36,8 +36,46 @@ async function apexLoadShorts(){
  const {data,error}=await apexDb.from("apex_shorts").select("id,title,caption,cover_url,clip_start_seconds,clip_end_seconds,episode_id,episodes(id,drama_id,dramas(title,genres))").eq("status","published").order("created_at",{ascending:false});
  if(error){host.innerHTML='<p class="empty-note">Shorts error: '+safeText(error.message)+'</p>';return}
  if(!data?.length){host.innerHTML='<p class="empty-note">No Shorts published yet. Add clips in APEX Studio to fill this feed.</p>';return}
- host.innerHTML=data.map(s=>'<article class="short-card" style="--c1:#6c505b;'+apexPoster(s.cover_url)+'"><button class="play" data-apex-short="'+safeText(s.id)+'">▶</button><div class="short-actions"><button class="apex-like">♡</button><button class="apex-comments">▤</button><button class="apex-share">↗</button></div><div class="short-copy"><b>'+safeText(s.title)+'</b><small>'+safeText(s.caption||s.episodes?.dramas?.title||"APEX Short")+'</small></div></article>').join("");
- data.forEach(s=>{const card=host.querySelector('[data-apex-short="'+s.id+'"]').closest(".short-card");card.querySelector("[data-apex-short]").onclick=()=>apexPlay(s.episode_id,s.title,s.clip_start_seconds||0,s.clip_end_seconds||null);card.querySelector(".apex-like").onclick=e=>{e.currentTarget.textContent=e.currentTarget.textContent==="♡"?"♥":"♡"};card.querySelector(".apex-comments").onclick=()=>apexMessage("Comments are not yet enabled.");card.querySelector(".apex-share").onclick=()=>{if(navigator.share)navigator.share({title:s.title,url:location.href}).catch(()=>{});else apexMessage("Share is not available in this browser.")}});
+ const metrics=await Promise.all(data.map(async s=>{
+  const [likes,comments,mine]=await Promise.all([
+   apexDb.from("apex_short_likes").select("short_id",{count:"exact",head:true}).eq("short_id",s.id),
+   apexDb.from("apex_short_comments").select("id",{count:"exact",head:true}).eq("short_id",s.id),
+   apexUser?apexDb.from("apex_short_likes").select("short_id").eq("short_id",s.id).eq("user_id",apexUser.id).maybeSingle():Promise.resolve({data:null})
+  ]);
+  return {id:s.id,likes:likes.count||0,comments:comments.count||0,liked:!!mine.data};
+ }));
+ host.innerHTML=data.map(s=>{
+  const m=metrics.find(x=>x.id===s.id)||{likes:0,comments:0,liked:false};
+  return '<article class="short-card" style="--c1:#6c505b;'+apexPoster(s.cover_url)+'"><button class="play" data-apex-short="'+safeText(s.id)+'">▶</button><div class="short-actions"><button class="apex-like" data-liked="'+m.liked+'">'+(m.liked?"♥":"♡")+" "+m.likes+'</button><button class="apex-comments">▤ '+m.comments+'</button><button class="apex-share">↗</button></div><div class="short-copy"><b>'+safeText(s.title)+'</b><small>'+safeText(s.caption||s.episodes?.dramas?.title||"APEX Short")+'</small></div></article>';
+ }).join("");
+ data.forEach(s=>{
+  const card=host.querySelector('[data-apex-short="'+s.id+'"]').closest(".short-card");
+  card.querySelector("[data-apex-short]").onclick=()=>apexPlay(s.episode_id,s.title,s.clip_start_seconds||0,s.clip_end_seconds||null);
+  card.querySelector(".apex-like").onclick=async e=>{
+   if(!apexUser){location.href="auth.html";return}
+   const button=e.currentTarget,liked=button.dataset.liked==="true";
+   button.disabled=true;
+   const result=liked?await apexDb.from("apex_short_likes").delete().eq("short_id",s.id).eq("user_id",apexUser.id):await apexDb.from("apex_short_likes").insert({short_id:s.id,user_id:apexUser.id});
+   button.disabled=false;
+   if(result.error){apexMessage(result.error.message);return}
+   const next=!liked;button.dataset.liked=String(next);const count=Number((button.textContent.match(/\d+/)||["0"])[0])+(next?1:-1);button.textContent=(next?"♥ ":"♡ ")+Math.max(0,count);
+  };
+  card.querySelector(".apex-comments").onclick=()=>apexOpenComments(s.id,s.title);
+  card.querySelector(".apex-share").onclick=()=>{if(navigator.share)navigator.share({title:s.title,url:location.href}).catch(()=>{});else apexMessage("Share is not available in this browser.")};
+ });
+}
+async function apexOpenComments(shortId,title){
+ if(!apexUser){location.href="auth.html";return}
+ let modal=byId("apexCommentsModal");
+ if(!modal){modal=document.createElement("div");modal.id="apexCommentsModal";modal.className="player-modal";document.body.appendChild(modal)}
+ modal.innerHTML='<div class="player-shell" style="max-width:620px;max-height:85vh;overflow:auto"><div class="player-head"><b>'+safeText(title)+' · Comments</b><button class="icon-btn" id="apexCommentsClose">×</button></div><div id="apexCommentsList" style="display:grid;gap:10px;margin:12px 0"></div><textarea id="apexCommentText" maxlength="1000" placeholder="Add a comment…" style="width:100%;min-height:90px;background:#0c0e13;color:#fff;border:1px solid #343741;border-radius:12px;padding:12px"></textarea><button id="apexCommentSend" class="primary">Post comment</button></div>';
+ modal.hidden=false;byId("apexCommentsClose").onclick=()=>modal.remove();
+ const list=byId("apexCommentsList");list.innerHTML='<p class="empty-note">Loading comments…</p>';
+ const {data,error}=await apexDb.from("apex_short_comments").select("id,body,created_at").eq("short_id",shortId).order("created_at",{ascending:false}).limit(50);
+ if(error)list.innerHTML='<p class="empty-note">'+safeText(error.message)+'</p>';
+ else if(!data?.length)list.innerHTML='<p class="empty-note">No comments yet. Start the conversation.</p>';
+ else list.innerHTML=data.map(c=>'<div style="padding:11px;border:1px solid #303440;border-radius:12px;background:#191c24"><b style="font-size:12px">APEX viewer</b><p style="margin:5px 0 0;color:#d5d7df;white-space:pre-wrap">'+safeText(c.body)+'</p></div>').join("");
+ byId("apexCommentSend").onclick=async()=>{const body=byId("apexCommentText").value.trim();if(!body)return;const button=byId("apexCommentSend");button.disabled=true;const result=await apexDb.from("apex_short_comments").insert({short_id:shortId,user_id:apexUser.id,body});button.disabled=false;if(result.error){apexMessage(result.error.message);return}byId("apexCommentText").value="";await apexOpenComments(shortId,title)};
 }
 async function apexSaveDrama(dramaId){if(!apexUser){location.href="auth.html";return}const {error}=await apexDb.from("watchlist").insert({user_id:apexUser.id,drama_id:dramaId});if(error?.code==="23505")apexMessage("Already in your watchlist.");else if(error)apexMessage(error.message);else apexMessage("Saved to your watchlist.")}
 async function apexWallet(){
