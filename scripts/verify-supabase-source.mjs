@@ -14,7 +14,7 @@ for (const file of required) {
 }
 
 const auth = fs.readFileSync("auth.html", "utf8");
-assert.match(auth, /supportedOtpTypes = new Set\(\["signup", "invite", "magiclink", "recovery", "email_change"\]\)/);
+assert.match(auth, /supportedOtpTypes\\s*=\\s*new Set\(\["signup", "invite", "magiclink", "recovery", "email_change"\]\)/);
 assert.match(auth, /verifyOtp\(\{ token_hash: tokenHash, type: otpType \}\)/);
 
 const config = fs.readFileSync("supabase/config.toml", "utf8");
