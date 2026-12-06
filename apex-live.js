@@ -148,7 +148,8 @@ async function claimDaily(){
   else if(data?.ok){apexMessage("Daily reward claimed: +"+Number(data.amount||10)+" coins.");}
   else{apexMessage("Reward request processed. Check your wallet balance.");}
   await apexWallet();
- }finally{buttons.forEach(b=>b.disabled=false)}
+ }catch(error){apexMessage(error?.message||"Reward request failed. Check your connection and try again.");}
+ finally{buttons.forEach(b=>b.disabled=false)}
 }
 window.claimDaily=claimDaily;
 window.redeem=()=>apexMessage("Reward redemption is not configured on the server yet. No coins were deducted.");
@@ -161,9 +162,10 @@ async function apexProfile(){
  const cont=byId("continueCard");if(data&&cont){cont.querySelector("b").textContent=data.episodes?.dramas?.title||"Continue watching";cont.querySelector("small").textContent="Episode "+(data.episodes?.episode_number||1)+(data.completed?" · Completed":" · Resume");cont.querySelector("button").onclick=()=>apexPlay(data.episode_id,cont.querySelector("b").textContent,data.completed?0:data.last_position_seconds||0)}
 }
 async function apexBoot(){
- const {data:{session}}=await apexDb.auth.getSession();apexUser=session?.user||null;
- await Promise.all([apexLoadDramas(),apexLoadShorts(),apexProfile(),apexWallet()]);
- apexDb.auth.onAuthStateChange((_event,session)=>{apexUser=session?.user||null;apexProfile();apexWallet()});
+ try{const {data,error}=await apexDb.auth.getSession();if(error)throw error;apexUser=data.session?.user||null;}
+ catch(error){apexUser=null;apexMessage(error?.message||"Could not restore your APEX session. Sign in again if needed.");}
+ await Promise.allSettled([apexLoadDramas(),apexLoadShorts(),apexProfile(),apexWallet()]);
+ apexDb.auth.onAuthStateChange((_event,session)=>{apexUser=session?.user||null;Promise.allSettled([apexProfile(),apexWallet()]);});
  const profileSignIn=document.querySelector("#profile .profile-panel .primary");if(profileSignIn&&!apexUser)profileSignIn.onclick=()=>location.href="auth.html";
 }
 apexBoot();
