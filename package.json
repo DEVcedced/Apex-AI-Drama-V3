@@ -1,11 +1,16 @@
 {
-  "name": "apex-ai-drama",
+  "name": "apex-stream",
   "version": "1.0.0",
   "private": true,
-  "description": "APEX AI DRAMA Android packaging project",
+  "description": "APEX STREAM coin-based streaming app and Android packaging project",
   "scripts": {
     "android:sync": "cap sync android",
-    "android:build:bridge": "esbuild auth-bridge.js --bundle --format=iife --outfile=www/auth-bridge.bundle.js"
+    "android:build:bridge": "esbuild auth-bridge.js --bundle --format=iife --outfile=www/auth-bridge.bundle.js",
+    "verify:supabase": "node scripts/verify-supabase-source.mjs",
+    "verify:source": "npm run verify:supabase && npm run verify:branding && esbuild apex-live.js --outfile=/tmp/apex-live-check.js",
+    "android:brand": "node scripts/patch-android-branding.mjs",
+    "android:repositories": "node scripts/patch-android-repositories.mjs",
+    "verify:branding": "node scripts/verify-branding.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
@@ -15,5 +20,8 @@
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
     "esbuild": "^0.25.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

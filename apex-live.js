@@ -33,6 +33,28 @@ async function apexInvokeAuthenticated(functionName,body){
  }
  return result;
 }
+async function apexPlayWithCoinGate(episodeId,title,start=0,end=null){
+ try{
+  await apexGetRegisteredSession();
+  const {data:pricing,error:priceError}=await apexDb.from("apex_episode_coin_prices").select("coin_price").eq("episode_id",episodeId).maybeSingle();
+  if(priceError)throw priceError;
+  if(!pricing||!Number.isInteger(pricing.coin_price)||pricing.coin_price<0)throw new Error("Episode pricing is unavailable. Playback is disabled until pricing is configured.");
+  if(pricing.coin_price>0){
+   const {data:owned,error:ownedError}=await apexDb.from("apex_episode_unlocks").select("episode_id").eq("user_id",apexUser.id).eq("episode_id",episodeId).maybeSingle();
+   if(ownedError)throw ownedError;
+   if(!owned){
+    const {data:redeemed,error:redeemError}=await apexDb.rpc("redeem_apex_episode",{p_episode_id:episodeId});
+    if(redeemError)throw redeemError;
+    if(redeemed?.insufficient_coins){apexMessage("You need "+Number(redeemed.required).toLocaleString()+" coins. Your balance is "+Number(redeemed.balance).toLocaleString()+".");return}
+    if(!redeemed?.ok)throw new Error(redeemed?.error||"Episode could not be unlocked.");
+    await apexWallet();
+    if(!redeemed.already_unlocked)apexMessage("Episode permanently unlocked with coins.");
+   }
+  }
+  await apexPlay(episodeId,title,start,end);
+ }catch(error){apexMessage(error?.message||"Episode access could not be verified. No coins were deducted.")}
+}
+
 async function apexPlay(episodeId,title,start=0,end=null){
  try{await apexGetRegisteredSession();}
  catch(error){apexMessage(error.message||"Sign in to watch.");location.href="auth.html";return}
@@ -52,8 +74,8 @@ async function apexPlay(episodeId,title,start=0,end=null){
  if(error||!data?.playback_url){byId("apexPlayerStatus").textContent=error?.message||data?.error||"Playback is unavailable.";return}
  video.src=data.playback_url;
  video.onloadedmetadata=()=>{const duration=Number(video.duration)||0,requested=Math.max(0,Number(start)||0);video.currentTime=duration?Math.min(requested,Math.max(0,duration-0.25)):requested;byId("apexPlayerStatus").textContent="Secure stream · temporary playback link";video.play().catch(()=>{})};
- video.ontimeupdate=()=>{if(end!==null&&Number.isFinite(Number(end))&&Number(end)>0&&video.currentTime>=Number(end)){video.pause();apexSaveProgress(true,true)}else if(Math.floor(video.currentTime)%15===0)apexSaveProgress(false)};
- video.onended=()=>apexSaveProgress(true,true);
+ video.ontimeupdate=()=>{if(end!==null&&Number.isFinite(Number(end))&&Number(end)>0&&video.currentTime>=Number(end)){video.pause();apexSaveProgress(false,true)}else if(Math.floor(video.currentTime)%15===0)apexSaveProgress(false)};
+ video.onended=()=>apexSaveProgress(end===null||end===undefined,true);
  video.onerror=()=>{byId("apexPlayerStatus").textContent="The video stream could not be loaded. Close the player and try again."};
 }
 async function apexSaveProgress(completed,force=false){
@@ -152,11 +174,11 @@ async function apexLoadShorts(){
  }).join("");
  if(preview){
   preview.innerHTML=data.slice(0,3).map((s,index)=>'<button class="poster" data-home-short="'+safeText(s.id)+'" style="text-align:left;width:100%;--c1:#6c505b;--c2:#171522;'+apexPoster(s.cover_url)+'"><span class="rank">'+(index+1)+'</span><div><div class="ptext">'+safeText(s.title)+'</div><div class="views">'+safeText(s.caption||"APEX Short")+'</div></div></button>').join("");
-  preview.querySelectorAll("[data-home-short]").forEach(button=>button.onclick=()=>{const short=data.find(item=>item.id===button.dataset.homeShort);if(short)apexPlay(short.episode_id,short.title,short.clip_start_seconds||0,short.clip_end_seconds??null)});
+  preview.querySelectorAll("[data-home-short]").forEach(button=>button.onclick=()=>{const short=data.find(item=>item.id===button.dataset.homeShort);if(short)apexPlayWithCoinGate(short.episode_id,short.title,short.clip_start_seconds||0,short.clip_end_seconds??null)});
  }
  data.forEach(s=>{
   const card=host.querySelector('[data-apex-short="'+s.id+'"]').closest(".short-card");
-  card.querySelector("[data-apex-short]").onclick=()=>apexPlay(s.episode_id,s.title,s.clip_start_seconds||0,s.clip_end_seconds||null);
+  card.querySelector("[data-apex-short]").onclick=()=>apexPlayWithCoinGate(s.episode_id,s.title,s.clip_start_seconds||0,s.clip_end_seconds||null);
   card.querySelector(".apex-like").onclick=async e=>{
    if(!apexUser){location.href="auth.html";return}
    const button=e.currentTarget,liked=button.dataset.liked==="true";
@@ -195,7 +217,7 @@ async function apexOpenWatchlist(){
  if(error){host.innerHTML='<p class="empty-note">'+safeText(error.message)+'</p>';return}
  if(!data?.length){host.innerHTML='<p class="empty-note">Your watchlist is empty. Save a drama from Home to see it here.</p>';return}
  host.innerHTML=data.map(item=>'<div style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #303440;border-radius:12px;background:#191c24"><div style="flex:1;min-width:0"><b>'+safeText(item.dramas?.title||"Drama")+'</b><div class="empty-note">'+safeText((item.dramas?.genres||[]).join(" · "))+'</div></div><button class="primary" style="margin:0" data-watch-drama="'+safeText(item.drama_id)+'">Watch</button><button class="secondary" style="margin:0" data-remove-drama="'+safeText(item.drama_id)+'">Remove</button></div>').join("");
- host.querySelectorAll("[data-watch-drama]").forEach(button=>button.onclick=()=>{const item=data.find(x=>x.drama_id===button.dataset.watchDrama),episode=(item?.dramas?.episodes||[]).filter(ep=>ep.status==="published").sort((a,b)=>a.episode_number-b.episode_number)[0];if(!episode){apexMessage("No published episode is available.");return}modal.remove();apexPlay(episode.id,item.dramas.title+" · Episode "+episode.episode_number)});
+ host.querySelectorAll("[data-watch-drama]").forEach(button=>button.onclick=()=>{const item=data.find(x=>x.drama_id===button.dataset.watchDrama),episode=(item?.dramas?.episodes||[]).filter(ep=>ep.status==="published").sort((a,b)=>a.episode_number-b.episode_number)[0];if(!episode){apexMessage("No published episode is available.");return}modal.remove();apexPlayWithCoinGate(episode.id,item.dramas.title+" · Episode "+episode.episode_number)});
  host.querySelectorAll("[data-remove-drama]").forEach(button=>button.onclick=async()=>{button.disabled=true;const {error}=await apexDb.from("watchlist").delete().eq("user_id",apexUser.id).eq("drama_id",button.dataset.removeDrama);if(error){button.disabled=false;apexMessage(error.message);return}await apexOpenWatchlist()});
 }
 async function apexOpenHistory(){
@@ -209,7 +231,7 @@ async function apexOpenHistory(){
  if(error){host.innerHTML='<p class="empty-note">'+safeText(error.message)+'</p>';return}
  if(!data?.length){host.innerHTML='<p class="empty-note">Your watched episodes will appear here.</p>';return}
  host.innerHTML=data.map(item=>'<button data-resume-episode="'+safeText(item.episode_id)+'" style="text-align:left;padding:13px;border:1px solid #303440;border-radius:12px;background:#191c24;color:#fff"><b>'+safeText(item.episodes?.dramas?.title||"Drama")+'</b><div class="empty-note">Episode '+Number(item.episodes?.episode_number||1)+' · '+(item.completed?"Completed":"Resume at "+Math.floor(item.last_position_seconds||0)+"s")+'</div></button>').join("");
- host.querySelectorAll("[data-resume-episode]").forEach(button=>button.onclick=()=>{const item=data.find(x=>x.episode_id===button.dataset.resumeEpisode);if(item?.episodes?.status!=="published"){apexMessage("This episode is no longer available.");return}modal.remove();apexPlay(item.episode_id,item.episodes?.dramas?.title||"Continue watching",item.completed?0:item.last_position_seconds||0)});
+ host.querySelectorAll("[data-resume-episode]").forEach(button=>button.onclick=()=>{const item=data.find(x=>x.episode_id===button.dataset.resumeEpisode);if(item?.episodes?.status!=="published"){apexMessage("This episode is no longer available.");return}modal.remove();apexPlayWithCoinGate(item.episode_id,item.episodes?.dramas?.title||"Continue watching",item.completed?0:item.last_position_seconds||0)});
 }
 window.apexOpenWatchlist=apexOpenWatchlist;
 window.apexOpenHistory=apexOpenHistory;
@@ -244,8 +266,35 @@ async function apexProfile(){
  if(profileName)profileName.textContent=apexUser.user_metadata?.display_name||"APEX viewer";if(email)email.textContent=apexUser.email||"Signed in";
  const authButton=document.querySelector("#profile .profile-panel .primary");if(authButton){authButton.textContent="Account active";authButton.onclick=()=>apexMessage("Your APEX account is signed in.")}let signOut=byId("apexSignOut");if(!signOut){signOut=document.createElement("button");signOut.id="apexSignOut";signOut.className="secondary";signOut.textContent="Sign out";document.querySelector("#profile .profile-panel > div").appendChild(signOut)}signOut.onclick=async()=>{await apexDb.auth.signOut();location.reload()}
  const {data}=await apexDb.from("apex_watch_history").select("episode_id,last_position_seconds,completed,episodes(episode_number,dramas(title))").eq("user_id",apexUser.id).order("updated_at",{ascending:false}).limit(1).maybeSingle();
- const cont=byId("continueCard");if(data&&cont){cont.querySelector("b").textContent=data.episodes?.dramas?.title||"Continue watching";cont.querySelector("small").textContent="Episode "+(data.episodes?.episode_number||1)+(data.completed?" · Completed":" · Resume");cont.querySelector("button").onclick=()=>apexPlay(data.episode_id,cont.querySelector("b").textContent,data.completed?0:data.last_position_seconds||0)}
+ const cont=byId("continueCard");if(data&&cont){cont.querySelector("b").textContent=data.episodes?.dramas?.title||"Continue watching";cont.querySelector("small").textContent="Episode "+(data.episodes?.episode_number||1)+(data.completed?" · Completed":" · Resume");cont.querySelector("button").onclick=()=>apexPlayWithCoinGate(data.episode_id,cont.querySelector("b").textContent,data.completed?0:data.last_position_seconds||0)}
 }
+
+async function apexOpenSettings(){
+ if(!apexUser){location.href="auth.html";return}
+ let modal=byId("apexSettingsModal");
+ if(!modal){modal=document.createElement("div");modal.id="apexSettingsModal";modal.className="player-modal";document.body.appendChild(modal)}
+ modal.innerHTML='<div class="player-shell" style="max-width:560px;max-height:88vh;overflow:auto"><div class="player-head"><b>Account settings</b><button class="icon-btn" id="apexSettingsClose" aria-label="Close settings">×</button></div><p class="empty-note">Manage your APEX STREAM account securely.</p><label style="display:block;margin:16px 0 6px;color:#c7cbd4;font-size:12px">Signed-in email</label><input id="apexSettingsEmail" type="email" readonly style="width:100%;padding:12px;border:1px solid #343844;border-radius:10px;background:#191c24;color:#aeb3bf"><h3 style="margin:22px 0 6px">Change password</h3><p class="empty-note">Confirm your current password before choosing a new one.</p><form id="apexPasswordForm" style="display:grid;gap:10px;margin-top:12px"><input id="apexCurrentPassword" type="password" autocomplete="current-password" minlength="8" required placeholder="Current password" style="width:100%;padding:12px;border:1px solid #343844;border-radius:10px;background:#0c0e13;color:#fff"><input id="apexNewPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="New password (at least 8 characters)" style="width:100%;padding:12px;border:1px solid #343844;border-radius:10px;background:#0c0e13;color:#fff"><input id="apexConfirmPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Confirm new password" style="width:100%;padding:12px;border:1px solid #343844;border-radius:10px;background:#0c0e13;color:#fff"><button id="apexPasswordSave" class="primary" type="submit" style="margin:0">Update password</button><p id="apexSettingsStatus" class="empty-note" role="status"></p></form></div>';
+ byId("apexSettingsClose").onclick=()=>modal.remove();
+ byId("apexSettingsEmail").value=apexUser.email||"";
+ byId("apexPasswordForm").onsubmit=async event=>{
+  event.preventDefault();
+  const current=byId("apexCurrentPassword").value,newPassword=byId("apexNewPassword").value,confirm=byId("apexConfirmPassword").value,status=byId("apexSettingsStatus"),button=byId("apexPasswordSave");
+  if(newPassword.length<8){status.textContent="Use at least 8 characters for the new password.";return}
+  if(newPassword!==confirm){status.textContent="The new passwords do not match.";return}
+  if(newPassword===current){status.textContent="Choose a new password different from the current password.";return}
+  button.disabled=true;status.textContent="Verifying your account…";
+  try{
+   const verified=await apexDb.auth.signInWithPassword({email:apexUser.email,password:current});
+   if(verified.error)throw new Error("Current password could not be verified. Check it and try again.");
+   const updated=await apexDb.auth.updateUser({password:newPassword});
+   if(updated.error)throw updated.error;
+   byId("apexPasswordForm").reset();status.textContent="Password updated. Your account remains signed in.";
+  }catch(error){status.textContent=error?.message||"Password update failed. Try again."}
+  finally{button.disabled=false}
+ };
+}
+window.apexOpenSettings=apexOpenSettings;
+
 async function apexBoot(){
  apexDb.auth.onAuthStateChange((_event,session)=>{apexUser=session?.user||null;Promise.allSettled([apexProfile(),apexWallet()]);});
  try{

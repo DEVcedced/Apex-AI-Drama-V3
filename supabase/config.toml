@@ -1,0 +1,10 @@
+project_id = "erexgcvbvchossehranl"
+
+[functions.admin-publish-video]
+verify_jwt = false
+
+[functions.claim-apex-coins]
+verify_jwt = true
+
+[functions.video-playback]
+verify_jwt = true

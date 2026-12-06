@@ -2,16 +2,21 @@ name: Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, deep-audit-hardening-20261206]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    name: Build debug APK
+    name: Build APEX STREAM debug APK
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - name: Checkout source
         uses: actions/checkout@v5
@@ -19,7 +24,8 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
+          cache: npm
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -27,13 +33,17 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Install dependencies
-        run: npm install
+      - name: Install exact npm dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify backend security, branding and frontend source
+        run: npm run verify:source
 
       - name: Prepare web assets
         run: |
-          mkdir -p www
-          cp index.html auth.html apex-live.js www/
+          mkdir -p www/assets
+          cp index.html auth.html apex-live.js manifest.webmanifest www/
+          cp -R assets/. www/assets/
 
       - name: Build native authentication bridge
         run: npm run android:build:bridge
@@ -47,16 +57,33 @@ jobs:
       - name: Sync Android project
         run: npx cap sync android
 
+      - name: Apply native APEX launcher and splash branding
+        run: npm run android:brand
+
+      - name: Configure resilient Maven Central mirror
+        run: npm run android:repositories
+
+      - name: Verify native branding resources
+        run: |
+          test -s android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          test -s android/app/src/main/res/drawable/apex_splash_icon.xml
+          grep -q 'APEX STREAM' android/app/src/main/res/values/strings.xml
+          grep -q 'apexai' android/app/src/main/AndroidManifest.xml
+
       - name: Build debug APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          for attempt in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon && exit 0
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 20)); fi
+          done
+          exit 1
 
       - name: Upload APK
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: apex-ai-drama-debug-apk
+          name: apex-stream-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
