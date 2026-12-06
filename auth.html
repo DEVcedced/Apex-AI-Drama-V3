@@ -9,36 +9,50 @@
 const db=window.supabase.createClient("https://erexgcvbvchossehranl.supabase.co","sb_publishable_UcEBz_Hgbbc4MDbLxmB-NA_0-7Et4iu");
 let mode="login";const $=id=>document.getElementById(id);
 function notice(message){$("notice").textContent=message}
+const handledAuthUrls=new Set();
 async function handleNativeAuthUrl(rawUrl){
- try{
-  const url=new URL(rawUrl),params=new URLSearchParams(url.hash.replace(/^#/,""));
-  const accessToken=params.get("access_token")||url.searchParams.get("access_token");
-  const refreshToken=params.get("refresh_token")||url.searchParams.get("refresh_token");
-  const code=url.searchParams.get("code");
-  const authType=params.get("type")||url.searchParams.get("type")||"";
-  if(url.protocol!=="apexai:"||url.hostname!=="auth")return;
-  if(params.get("error_description")||url.searchParams.get("error_description")){
-   notice(params.get("error_description")||url.searchParams.get("error_description"));
-   return;
+ if(typeof rawUrl!=="string"||!rawUrl)return;
+ if(handledAuthUrls.has(rawUrl))return;
+ const task=(async()=>{
+  try{
+   const url=new URL(rawUrl);
+   if(url.protocol!=="apexai:"||url.hostname!=="auth")return;
+   const query=url.searchParams;
+   const hash=new URLSearchParams(url.hash.replace(/^#/,"").replace(/^\\?/,""));
+   const param=name=>query.get(name)||hash.get(name);
+   const errorDescription=param("error_description")||param("error");
+   if(errorDescription){notice(decodeURIComponent(errorDescription.replace(/\\+/g," ")));return}
+   const accessToken=param("access_token"),refreshToken=param("refresh_token");
+   const code=param("code"),tokenHash=param("token_hash");
+   const authType=param("type")||"";
+   let result;
+   if(accessToken&&refreshToken){
+    result=await db.auth.setSession({access_token:accessToken,refresh_token:refreshToken});
+   }else if(code){
+    result=await db.auth.exchangeCodeForSession(code);
+   }else if(tokenHash){
+    result=await db.auth.verifyOtp({token_hash:tokenHash,type:authType==="recovery"?"recovery":"email"});
+   }else{
+    notice("This authentication link is incomplete or expired. Request a new password reset email.");
+    return;
+   }
+   if(result?.error)throw result.error;
+   const {data:sessionData,error:sessionError}=await db.auth.getSession();
+   if(sessionError)throw sessionError;
+   if(!sessionData.session)throw new Error("The link was verified but no APEX session was created. Request a new reset link.");
+   handledAuthUrls.add(rawUrl);
+   history.replaceState(null,"",location.pathname);
+   if(authType==="recovery"||url.pathname==="/reset"){
+    setMode("reset");
+    notice("Identity verified. Enter and confirm your new password.");
+   }else{
+    location.href="index.html";
+   }
+  }catch(error){
+   notice(error.message||"Could not complete the authentication link. Request a new one.");
   }
-  if(accessToken&&refreshToken){
-   const {error}=await db.auth.setSession({access_token:accessToken,refresh_token:refreshToken});
-   if(error)throw error;
-  }else if(code){
-   const {error}=await db.auth.exchangeCodeForSession(code);
-   if(error)throw error;
-  }else{
-   notice("The authentication link is incomplete or expired. Request a new password reset email.");
-   return;
-  }
-  history.replaceState(null,"",location.pathname);
-  if(authType==="recovery"||url.pathname==="/reset"){
-   setMode("reset");
-   notice("Identity verified. Enter and confirm your new password.");
-  }else{
-   location.href="index.html";
-  }
- }catch(error){notice(error.message||"Could not complete the authentication link. Request a new one.");}
+ })();
+ return task;
 }
 window.handleNativeAuthUrl=handleNativeAuthUrl;
 window.addEventListener("apex:auth-url",event=>handleNativeAuthUrl(event.detail));
@@ -69,8 +83,14 @@ $("accountForm").addEventListener("submit",async e=>{
  try{
   if(mode==="reset"){
    if(password!==$("confirm").value){notice("Passwords do not match.");return}
+   if(password.length<8){notice("Your new password must contain at least 8 characters.");return}
+   const {data:sessionData,error:sessionError}=await db.auth.getSession();
+   if(sessionError)throw sessionError;
+   if(!sessionData.session)throw new Error("Your password reset session has expired. Request a new reset email.");
+   const {data:userData,error:userError}=await db.auth.getUser();
+   if(userError||!userData.user)throw userError||new Error("Your reset session could not be verified. Request a new reset email.");
    const {error}=await db.auth.updateUser({password});if(error)throw error;
-   await db.auth.signOut();history.replaceState(null,"",location.pathname);setMode("login");$("password").value="";$("confirm").value="";notice("Password updated. Sign in with your new password.");
+   await db.auth.signOut();history.replaceState(null,"",location.pathname);setMode("login");$("password").value="";$("confirm").value="";notice("Password updated successfully. Sign in with your new password.");
   }else if(mode==="register"){
    if(password!==$("confirm").value){notice("Passwords do not match.");return}
    const {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:"apexai://auth/callback"}});if(error)throw error;
