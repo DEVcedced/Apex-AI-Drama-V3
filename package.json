@@ -20,5 +20,8 @@
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
     "esbuild": "^0.25.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
