@@ -84,3 +84,7 @@ assert.match(player, /apexPlayWithCoinGate\(item\.episode_id/);
 assert.match(player, /apexPlayWithCoinGate\(data\.episode_id/);
 
 console.log("Supabase source files and security invariants verified.");
+
+const privilegeHardening = fs.readFileSync("supabase/migrations/20261206190000_harden_public_table_privileges.sql", "utf8");
+assert.match(privilegeHardening, /revoke truncate, references, trigger[\\s\\S]*from anon, authenticated/i);
+assert.match(privilegeHardening, /alter default privileges for role postgres in schema public[\\s\\S]*revoke truncate, references, trigger/i);
