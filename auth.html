@@ -18,7 +18,7 @@ async function handleNativeAuthUrl(rawUrl){
   const authType=params.get("type")||url.searchParams.get("type")||"";
   if(url.protocol!=="apexai:"||url.hostname!=="auth")return;
   if(params.get("error_description")||url.searchParams.get("error_description")){
-   notice(decodeURIComponent(params.get("error_description")||url.searchParams.get("error_description")));
+   notice(params.get("error_description")||url.searchParams.get("error_description"));
    return;
   }
   if(accessToken&&refreshToken){
