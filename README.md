@@ -1,30 +1,33 @@
 # APEX AI DRAMA
 
-Premium black-and-gold mobile-first drama app interface.
+Premium black-and-gold mobile-first short-drama streaming app.
 
-## Preview
-Open `index.html` through a static web server or enable GitHub Pages for this branch.
+## Live preview
+Open `preview.html` or `index.html` through a static web server or enable GitHub Pages for this branch.
 
-## Sections
-- Home: featured drama, Most Watched, Trending, and For You.
-- Shorts: vertical short-drama preview and genre chips.
-- Watch: drama library and continue-watching layout.
-- Rewards: daily check-in and reward task UI (demo-only coins).
-- Profile: account, wallet, history, favorites, and settings entry points.
+## Public app sections
+- Home: featured drama, Most Watched (view-count ranked), Trending (newest published), and For You.
+- Shorts: vertical feed backed by published records in `apex_shorts`.
+- Watch: published drama catalog, episode listing, secure signed playback, and continue-watching history.
+- Rewards: authenticated wallet and server-validated daily check-in.
+- Profile: authenticated account, watch history, favorites, wallet and account controls.
 
-## PWA
-Includes a web app manifest and a small service worker for basic offline shell caching.
+## Backend
+The connected Supabase project provides Auth, the published drama and episode catalog, private video storage, signed playback, wallet and reward claims, watchlists, reports, support, and Telegram upload publishing.
 
-## Important
-This branch is a frontend prototype. Authentication, streaming/video hosting, real analytics, reward validation, payments, and server-side coin balances are not connected. Demo coins are stored locally in the browser and must not be treated as redeemable currency.
+This branch adds:
+- `apex_shorts` for owner-curated short-feed items.
+- `apex_watch_history` for each signed-in viewer's playback progress.
+- Episode and drama view counters plus `record_apex_episode_view`.
+- Owner-only create endpoints for draft dramas/episodes and published Shorts items in the `admin-dashboard` Edge Function.
+- Frontend integration with Supabase Auth, catalog queries, favorites, wallet, daily check-in, playback, and history.
 
-## Private owner dashboard
+## Private owner studio
+- Open `admin.html` directly; it is not linked from the public app navigation.
+- The hosted owner console is at the Supabase `admin-dashboard?ui=1` endpoint.
+- Access requires a signed-in account with trusted `app_metadata.role = admin`. The backend checks the role on every management request.
+- Create dramas and episodes, publish Shorts feed entries from published episodes, and open the Telegram video publishing studio.
+- Server-only Supabase credentials remain inside Edge Functions and are not shipped to the browser.
 
-- Open `admin.html` directly; it is deliberately not linked from the public app navigation.
-- Owner sign-in uses Supabase Auth. The dashboard checks trusted `app_metadata.role = admin` and does not trust user-editable profile metadata.
-- Dashboard data is returned by the deployed `admin-dashboard` Edge Function. The function verifies the signed-in user, then uses the server-only Supabase secret to read aggregate counts. The secret is never sent to the browser.
-- Video publishing opens the existing protected `admin-publish-video` studio.
-- The owner account already registered in the connected Supabase project has been granted the admin role. Sign out and sign back in to refresh the JWT role claim.
-- Supabase project already contains the drama, episode, wallet, reward, report, support, and Telegram upload tables. This update reuses those tables rather than creating duplicate backend tables.
-
-The dashboard is hidden from the app's regular navigation, but its URL is not a security boundary. Authentication, the admin role check, and server-side authorization protect its data. Do not place any Supabase secret/service-role key in frontend files.
+## Production limitations
+The UI is integrated with the current backend, but production readiness still requires real drama poster/video assets, a populated Shorts editorial feed, tested email confirmation and password recovery, production playback/CDN review, moderation and copyright review, Android packaging, and end-to-end QA on target devices. Referral missions, paid coin purchases, and redeemable rewards are not enabled. The premium artwork is a visual concept, not an existing drama poster.
