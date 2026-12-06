@@ -31,7 +31,7 @@ async function handleNativeAuthUrl(rawUrl){
    }else if(code){
     result=await db.auth.exchangeCodeForSession(code);
    }else if(tokenHash){
-    result=await db.auth.verifyOtp({token_hash:tokenHash,type:authType==="recovery"?"recovery":"email"});
+    const supportedOtpTypes=new Set(["signup","invite","magiclink","recovery","email_change"]);\n    const otpType=supportedOtpTypes.has(authType)?authType:"email";\n    result=await db.auth.verifyOtp({token_hash:tokenHash,type:otpType});
    }else{
     notice("This authentication link is incomplete or expired. Request a new password reset email.");
     return;
