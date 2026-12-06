@@ -30,13 +30,13 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Build native authentication bridge
-        run: npm run android:build:bridge
-
       - name: Prepare web assets
         run: |
           mkdir -p www
           cp index.html auth.html apex-live.js www/
+
+      - name: Build native authentication bridge
+        run: npm run android:build:bridge
 
       - name: Generate Android project
         run: npx cap add android
