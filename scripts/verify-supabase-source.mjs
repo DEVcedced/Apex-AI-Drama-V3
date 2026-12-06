@@ -1,0 +1,42 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+
+const required = [
+  "supabase/config.toml",
+  "supabase/functions/claim-apex-coins/index.ts",
+  "supabase/functions/video-playback/index.ts",
+  "supabase/functions/admin-publish-video/index.ts",
+  "supabase/migrations/20261206170000_harden_watch_progress_completion.sql",
+];
+
+for (const file of required) {
+  assert.ok(fs.existsSync(file), `Missing Supabase source file: ${file}`);
+}
+
+const config = fs.readFileSync("supabase/config.toml", "utf8");
+assert.match(config, /\[functions\.admin-publish-video\][\s\S]*?verify_jwt\s*=\s*false/);
+assert.match(config, /\[functions\.claim-apex-coins\][\s\S]*?verify_jwt\s*=\s*true/);
+assert.match(config, /\[functions\.video-playback\][\s\S]*?verify_jwt\s*=\s*true/);
+
+const rewards = fs.readFileSync("supabase/functions/claim-apex-coins/index.ts", "utf8");
+assert.match(rewards, /auth\.getUser\(token\)/);
+assert.match(rewards, /user\.is_anonymous/);
+assert.match(rewards, /reward_key !== "daily_checkin"/);
+
+const playback = fs.readFileSync("supabase/functions/video-playback/index.ts", "utf8");
+assert.match(playback, /auth\.getUser\(\)/);
+assert.match(playback, /user\.is_anonymous/);
+assert.match(playback, /apex_episode_unlocks/);
+assert.match(playback, /createSignedUrl\([^,]+,\s*900\)/);
+
+const admin = fs.readFileSync("supabase/functions/admin-publish-video/index.ts", "utf8");
+assert.match(admin, /app_metadata\?\.role\s*!==\s*"admin"/);
+assert.match(admin, /createSignedUrl\([^,]+,\s*600\)/);
+
+const migration = fs.readFileSync(required.at(-1), "utf8");
+assert.match(migration, /security definer/i);
+assert.match(migration, /set search_path = ''/i);
+assert.match(migration, /grant execute[\s\S]*to authenticated/i);
+assert.doesNotMatch(migration, /coalesce\(p_completed/i);
+
+console.log("Supabase source files and security invariants verified.");
