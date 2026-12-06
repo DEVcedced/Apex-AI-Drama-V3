@@ -35,5 +35,9 @@ const settingsCount = patchRepositories(settingsPath);
 if (settingsCount < 1) {
   throw new Error("No repositories block found in Android settings.gradle; refusing to build without the Maven Central mirror.");
 }
-const buildscriptCount = patchRepositories(rootBuildPath, { buildscriptOnly: true });
-console.log(`Configured Maven Central mirror in ${settingsCount} settings repository block(s) and ${buildscriptCount} buildscript block(s).`);
+const settings = fs.readFileSync(settingsPath, "utf8");
+const strictSettingsRepositories = /FAIL_ON_PROJECT_REPOS/.test(settings);
+const rootCount = strictSettingsRepositories
+  ? patchRepositories(rootBuildPath, { buildscriptOnly: true })
+  : patchRepositories(rootBuildPath);
+console.log(`Configured Maven Central mirror in ${settingsCount} settings repository block(s) and ${rootCount} root Gradle repository block(s).`);
