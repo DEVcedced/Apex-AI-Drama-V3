@@ -69,6 +69,19 @@ async function apexSaveProgress(completed,force=false){
  if(error){if(completed&&apexCompletedEpisode===episodeId)apexCompletedEpisode=null;apexMessage("Watch progress could not be saved. Check your connection.");}
 }
 function apexEpisode(drama){return (drama.episodes||[]).filter(ep=>ep.status==="published").sort((a,b)=>a.episode_number-b.episode_number)[0]||null}
+function apexOpenDramaDetails(drama){
+ if(!drama)return;
+ const episodes=(drama.episodes||[]).filter(ep=>ep.status==="published").sort((a,b)=>a.episode_number-b.episode_number);
+ let modal=byId("apexDramaModal");
+ if(!modal){modal=document.createElement("div");modal.id="apexDramaModal";modal.className="player-modal";document.body.appendChild(modal)}
+ const poster=drama.poster_url&&/^https:\/\//i.test(drama.poster_url)?'background-image:linear-gradient(0deg,#090a0df2,transparent 85%),url("'+drama.poster_url.replace(/["\\\\]/g,"")+'");background-size:cover;background-position:center;':"background:linear-gradient(145deg,#72504a,#171522)";
+ modal.innerHTML='<div class="player-shell" style="max-width:760px;max-height:88vh;overflow:auto"><div class="player-head"><b>Drama details</b><button class="icon-btn" id="apexDramaClose" aria-label="Close">×</button></div><div style="min-height:155px;border-radius:13px;padding:18px;display:flex;align-items:end;'+poster+'"><div><div class="eyebrow">APEX SERIES</div><h2 style="margin:7px 0;font:700 27px/1.1 Georgia,serif">'+safeText(drama.title)+'</h2><div class="empty-note">'+safeText((drama.genres||[]).join(" · "))+' · '+episodes.length+' published episode(s)</div></div></div><p style="color:#c8cbd4;white-space:pre-wrap;margin:14px 2px">'+safeText(drama.synopsis||"No synopsis has been added yet.")+'</p><div class="section-head" style="margin:18px 0 10px"><b>Episodes</b><span class="empty-note">'+episodes.length+' available</span></div><div id="apexDramaEpisodeList" style="display:grid;gap:8px"></div></div>';
+ byId("apexDramaClose").onclick=()=>modal.remove();
+ const list=byId("apexDramaEpisodeList");
+ if(!episodes.length){list.innerHTML='<p class="empty-note">No episodes have been published for this drama yet.</p>';return}
+ list.innerHTML=episodes.map(ep=>'<button data-drama-episode="'+safeText(ep.id)+'" style="display:flex;align-items:center;gap:12px;text-align:left;padding:13px;border:1px solid #303440;border-radius:12px;background:#191c24;color:#fff"><span style="width:38px;height:38px;border-radius:10px;background:#302514;color:#ffdc8d;display:grid;place-items:center;font-weight:800">▶</span><span style="flex:1;min-width:0"><b>Episode '+Number(ep.episode_number)+' · '+safeText(ep.title||("Episode "+ep.episode_number))+'</b><small style="display:block;color:#aeb3bf;margin-top:4px">'+(Number(ep.duration_seconds)>0?Math.floor(Number(ep.duration_seconds)/60)+"m "+(Number(ep.duration_seconds)%60)+"s":"Duration unavailable")+'</small></span><span style="color:#ffdc8d">Play ›</span></button>').join("");
+ list.querySelectorAll("[data-drama-episode]").forEach(button=>button.onclick=()=>{const ep=episodes.find(item=>item.id===button.dataset.dramaEpisode);if(!ep)return;modal.remove();apexPlay(ep.id,drama.title+" · Episode "+ep.episode_number)});
+}
 function apexPoster(url){return url&&/^https:\/\//i.test(url)?'background-image:linear-gradient(0deg,#050609e8,transparent 78%),url("'+url.replace(/["\\]/g,"")+'");background-size:cover;background-position:center;':""}
 async function apexLoadDramas(){
  const {data,error}=await apexDb.from("dramas").select("id,title,synopsis,poster_url,genres,view_count,episodes(id,episode_number,title,duration_seconds,status)").eq("status","published").order("view_count",{ascending:false});
@@ -80,7 +93,7 @@ async function apexLoadDramas(){
  document.querySelector(".hero .meta").innerHTML="<span>"+(episode?"Episode "+episode.episode_number:"No published episode")+"</span><i class='dot'></i><span>"+safeText((featured.genres||[]).join(" · "))+"</span>";
  if(featured.poster_url&&/^https:\/\//i.test(featured.poster_url))hero.style.backgroundImage='linear-gradient(90deg,#08090df2 0%,#08090da8 47%,#08090d15 100%),url("'+featured.poster_url.replace(/["\\]/g,"")+'")';
  const buttons=hero.querySelectorAll("button");if(buttons[0])buttons[0].onclick=()=>episode?apexPlay(episode.id,featured.title+" · Episode "+episode.episode_number):apexMessage("No published episode available.");if(buttons[1])buttons[1].onclick=()=>apexSaveDrama(featured.id);
- host.querySelectorAll("[data-apex-drama]").forEach(button=>button.onclick=()=>{const drama=apexDramas.find(d=>d.id===button.dataset.apexDrama),ep=apexEpisode(drama);if(ep)apexPlay(ep.id,drama.title+" · Episode "+ep.episode_number);else apexMessage("No published episode available.")});
+ host.querySelectorAll("[data-apex-drama]").forEach(button=>button.onclick=()=>{const drama=apexDramas.find(d=>d.id===button.dataset.apexDrama);apexOpenDramaDetails(drama)});
 }
 async function apexLoadShorts(){
  const host=document.querySelector(".shorts-grid");if(!host)return;
