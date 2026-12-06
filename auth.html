@@ -21,7 +21,7 @@ async function handleNativeAuthUrl(rawUrl){
    const hash=new URLSearchParams(url.hash.replace(/^#/,"").replace(/^\?/,""));
    const param=name=>query.get(name)||hash.get(name);
    const errorDescription=param("error_description")||param("error");
-   if(errorDescription){notice(decodeURIComponent(errorDescription.replace(/\+/g," ")));return}
+   if(errorDescription){notice(errorDescription);return}
    const accessToken=param("access_token"),refreshToken=param("refresh_token");
    const code=param("code"),tokenHash=param("token_hash");
    const authType=param("type")||"";
@@ -96,7 +96,7 @@ $("accountForm").addEventListener("submit",async e=>{
    const {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:"apexai://auth/callback"}});if(error)throw error;
    if(data.session){location.href="index.html";return}notice("Registration submitted. Check your email for the verification link, then sign in.");
   }else{
-   const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;if(data.session)location.href="index.html";
+   const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;if(!data.session)throw new Error("Sign-in completed without an active session. Check your email verification and try again.");location.href="index.html";
   }
  }catch(err){
   const code=err.code||err.name||"",message=String(err.message||"");
@@ -104,6 +104,9 @@ $("accountForm").addEventListener("submit",async e=>{
    notice("Your email address is not verified yet. Open the verification email sent by APEX, complete verification, then sign in. Check your spam folder too.");
   }else if(code==="invalid_credentials"||/invalid login credentials/i.test(message)){
    notice("Supabase could not verify this email and password. Check the email spelling and password. If you just registered, verify your email first. You can use Forgot password to set a new password.");
+  }else if(code==="user_already_exists"||code==="user_already_registered"||/user already registered/i.test(message)){
+   setMode("login");
+   notice("An APEX account already exists for this email. Sign in with that account, or use Forgot password to create a new password. Do not register again.");
   }else if(code==="user_not_found"){
    notice("No account was found for this email. Check the spelling or create an account.");
   }else{
