@@ -9,6 +9,13 @@
 const db=window.supabase.createClient("https://erexgcvbvchossehranl.supabase.co","sb_publishable_UcEBz_Hgbbc4MDbLxmB-NA_0-7Et4iu");
 let mode="login";const $=id=>document.getElementById(id);
 function notice(message){$("notice").textContent=message}
+async function notifyRegistration(session,user){
+ if(!session?.access_token||!user?.id)return;
+ try{
+  const {error}=await db.functions.invoke("notify-new-registration",{body:{user_id:user.id}});
+  if(error)console.warn("Registration notification was not delivered",error.message);
+ }catch(error){console.warn("Registration notification failed",error)}
+}
 const handledAuthUrls=new Set();
 const processingAuthUrls=new Set();
 async function handleNativeAuthUrl(rawUrl){
@@ -101,9 +108,9 @@ $("accountForm").addEventListener("submit",async e=>{
   }else if(mode==="register"){
    if(password!==$("confirm").value){notice("Passwords do not match.");return}
    const {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:"apexai://auth/callback"}});if(error)throw error;
-   if(data.session){location.href="index.html";return}notice("Registration submitted. Check your email for the verification link, then sign in.");
+   if(data.session){await notifyRegistration(data.session,data.user);location.href="index.html";return}notice("Registration submitted. Check your email for the verification link, then sign in.");
   }else{
-   const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;if(!data.session)throw new Error("Sign-in completed without an active session. Check your email verification and try again.");location.href="index.html";
+   const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;if(!data.session)throw new Error("Sign-in completed without an active session. Check your email verification and try again.");await notifyRegistration(data.session,data.user);location.href="index.html";
   }
  }catch(err){
   const code=err.code||err.name||"",message=String(err.message||"");
