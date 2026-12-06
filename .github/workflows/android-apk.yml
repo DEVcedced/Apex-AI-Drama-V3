@@ -3,15 +3,13 @@ name: Android APK
 on:
   push:
     branches: [main, deep-audit-hardening-20261206]
-  pull_request:
-    branches: [main, deep-audit-hardening-20261206]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-apk-${{ github.event.pull_request.number || github.ref }}
+  group: android-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
