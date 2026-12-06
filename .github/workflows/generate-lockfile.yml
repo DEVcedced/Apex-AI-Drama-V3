@@ -19,6 +19,7 @@ concurrency:
 jobs:
   lockfile:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -30,11 +31,15 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 24
+          cache: npm
 
       - name: Generate lockfile
         run: npm install --package-lock-only --no-audit --no-fund
 
-      - name: Confirm lockfile exists\n        run: test -s package-lock.json\n\n      - name: Install exactly from lockfile
+      - name: Confirm lockfile exists
+        run: test -s package-lock.json
+
+      - name: Install exactly from lockfile
         run: npm ci --no-audit --no-fund
 
       - name: Verify source
