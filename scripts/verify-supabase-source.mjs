@@ -102,3 +102,15 @@ assert.match(watchEntitlement, /apex_episode_unlocks/);
 assert.match(watchEntitlement, /Unlock this episode with coins before recording playback/);
 assert.match(watchEntitlement, /revoke all on function public\\.record_apex_episode_view\\(uuid, integer, boolean\\) from public, anon/i);
 assert.match(watchEntitlement, /grant execute on function public\\.record_apex_episode_view\\(uuid, integer, boolean\\) to authenticated/i);
+
+const registrationEvents = fs.readFileSync("supabase/migrations/20261206194000_record_server_created_registration_events.sql", "utf8");
+assert.match(registrationEvents, /insert into public\\.apex_registration_events\\(user_id\\)/i);
+assert.match(registrationEvents, /on conflict \\(user_id\\) do nothing/i);
+const authPage = fs.readFileSync("auth.html", "utf8");
+assert.match(authPage, /notifyRegistration\\(session,user\\)/);
+assert.match(authPage, /db\\.functions\\.invoke\\("notify-new-registration"/);
+const notifyFunction = fs.readFileSync("supabase/functions/notify-new-registration/index.ts", "utf8");
+assert.match(notifyFunction, /uid !== auth\\.user\\.id/);
+assert.match(notifyFunction, /Registered account required/);
+const reportFunction = fs.readFileSync("supabase/functions/send-report-to-telegram/index.ts", "utf8");
+assert.match(reportFunction, /app_metadata\\?\\.role !== "admin"/);
