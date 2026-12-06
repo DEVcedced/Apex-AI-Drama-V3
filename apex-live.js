@@ -6,14 +6,49 @@ const byId=id=>document.getElementById(id);
 const safeText=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 function apexMessage(message){if(typeof window.notify==="function")window.notify(message);else alert(message)}
 function apexShowPlayer(){if(!byId("apexPlayer")){const shell=document.createElement("div");shell.id="apexPlayer";shell.className="player-modal";shell.innerHTML='<div class="player-shell"><div class="player-head"><b id="apexPlayerTitle">APEX Player</b><button id="apexPlayerClose" class="icon-btn">×</button></div><video id="apexVideo" controls playsinline style="width:100%;max-height:72vh;background:#000;border-radius:12px"></video><p id="apexPlayerStatus" class="empty-note">Preparing secure playback…</p></div>';document.body.appendChild(shell);byId("apexPlayerClose").onclick=()=>{const video=byId("apexVideo");video.pause();video.onloadedmetadata=null;video.ontimeupdate=null;video.onended=null;video.onerror=null;apexSaveProgress(false,true);shell.remove()}}return byId("apexPlayer")}
+async function apexGetRegisteredSession(){
+ let result=await apexDb.auth.getSession();
+ if(result.error)throw result.error;
+ let session=result.data.session;
+ if(!session)throw new Error("Sign in with your registered APEX account to watch.");
+ let verified=await apexDb.auth.getUser(session.access_token);
+ if(verified.error){
+  const refreshed=await apexDb.auth.refreshSession();
+  if(refreshed.error||!refreshed.data.session)throw new Error("Your sign-in session expired. Sign in again.");
+  session=refreshed.data.session;
+  verified=await apexDb.auth.getUser(session.access_token);
+ }
+ if(verified.error||!verified.data.user||verified.data.user.is_anonymous)throw new Error("A registered APEX account is required to watch.");
+ apexUser=verified.data.user;
+ return session;
+}
+async function apexInvokeAuthenticated(functionName,body){
+ let session=await apexGetRegisteredSession();
+ let result=await apexDb.functions.invoke(functionName,{body,headers:{Authorization:"Bearer "+session.access_token}});
+ if(result.error&&(result.error.status===401||/unauthorized|invalid jwt|jwt expired/i.test(result.error.message||""))){
+  const refreshed=await apexDb.auth.refreshSession();
+  if(refreshed.error||!refreshed.data.session)throw new Error("Your sign-in session expired. Sign in again.");
+  session=refreshed.data.session;
+  result=await apexDb.functions.invoke(functionName,{body,headers:{Authorization:"Bearer "+session.access_token}});
+ }
+ return result;
+}
 async function apexPlay(episodeId,title,start=0,end=null){
- if(!apexUser||apexUser.is_anonymous){apexMessage("Sign in with a registered account to watch. Opening account page.");location.href="auth.html";return}
+ try{await apexGetRegisteredSession();}
+ catch(error){apexMessage(error.message||"Sign in to watch.");location.href="auth.html";return}
  const existingVideo=byId("apexVideo");
  if(apexActiveEpisode&&existingVideo?.getAttribute("src")){existingVideo.pause();await apexSaveProgress(false,true)}
  apexActiveEpisode=episodeId;apexLastProgressSave=0;apexCompletedEpisode=null;
  const shell=apexShowPlayer(),video=byId("apexVideo");byId("apexPlayerTitle").textContent=title||"Now playing";byId("apexPlayerStatus").textContent="Requesting a secure video link…";
  video.pause();video.onloadedmetadata=null;video.ontimeupdate=null;video.onended=null;video.onerror=null;video.removeAttribute("src");video.load();
- const {data,error}=await apexDb.functions.invoke("video-playback",{body:{episode_id:episodeId}});
+ let data=null,error=null;
+ try{
+  const result=await apexInvokeAuthenticated("video-playback",{episode_id:episodeId});
+  data=result.data;error=result.error;
+ }catch(authError){
+  byId("apexPlayerStatus").textContent=authError.message||"Authentication failed. Sign in again.";
+  return;
+ }
  if(error||!data?.playback_url){byId("apexPlayerStatus").textContent=error?.message||data?.error||"Playback is unavailable.";return}
  video.src=data.playback_url;
  video.onloadedmetadata=()=>{const duration=Number(video.duration)||0,requested=Math.max(0,Number(start)||0);video.currentTime=duration?Math.min(requested,Math.max(0,duration-0.25)):requested;byId("apexPlayerStatus").textContent="Secure stream · temporary playback link";video.play().catch(()=>{})};
@@ -162,10 +197,17 @@ async function apexProfile(){
  const cont=byId("continueCard");if(data&&cont){cont.querySelector("b").textContent=data.episodes?.dramas?.title||"Continue watching";cont.querySelector("small").textContent="Episode "+(data.episodes?.episode_number||1)+(data.completed?" · Completed":" · Resume");cont.querySelector("button").onclick=()=>apexPlay(data.episode_id,cont.querySelector("b").textContent,data.completed?0:data.last_position_seconds||0)}
 }
 async function apexBoot(){
- try{const {data,error}=await apexDb.auth.getSession();if(error)throw error;apexUser=data.session?.user||null;}
- catch(error){apexUser=null;apexMessage(error?.message||"Could not restore your APEX session. Sign in again if needed.");}
- await Promise.allSettled([apexLoadDramas(),apexLoadShorts(),apexProfile(),apexWallet()]);
  apexDb.auth.onAuthStateChange((_event,session)=>{apexUser=session?.user||null;Promise.allSettled([apexProfile(),apexWallet()]);});
+ try{
+  const {data,error}=await apexDb.auth.getSession();
+  if(error)throw error;
+  apexUser=data.session?.user||null;
+  if(data.session){
+   const verified=await apexDb.auth.getUser(data.session.access_token);
+   if(!verified.error&&verified.data.user)apexUser=verified.data.user;
+  }
+ }catch(error){apexUser=null;apexMessage(error?.message||"Could not restore your APEX session. Sign in again if needed.");}
+ await Promise.allSettled([apexLoadDramas(),apexLoadShorts(),apexProfile(),apexWallet()]);
  const profileSignIn=document.querySelector("#profile .profile-panel .primary");if(profileSignIn&&!apexUser)profileSignIn.onclick=()=>location.href="auth.html";
 }
 apexBoot();
