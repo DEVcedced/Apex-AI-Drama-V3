@@ -5,7 +5,8 @@
   "description": "APEX AI DRAMA Android packaging project",
   "scripts": {
     "android:sync": "cap sync android",
-    "android:build:bridge": "esbuild auth-bridge.js --bundle --format=iife --outfile=www/auth-bridge.bundle.js"
+    "android:build:bridge": "esbuild auth-bridge.js --bundle --format=iife --outfile=www/auth-bridge.bundle.js",
+    "verify:supabase": "node scripts/verify-supabase-source.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
