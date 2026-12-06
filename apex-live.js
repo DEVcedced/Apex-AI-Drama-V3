@@ -110,20 +110,24 @@ window.apexOpenHistory=apexOpenHistory;
 
 async function apexSaveDrama(dramaId){if(!apexUser){location.href="auth.html";return}const {error}=await apexDb.from("watchlist").insert({user_id:apexUser.id,drama_id:dramaId});if(error?.code==="23505")apexMessage("Already in your watchlist.");else if(error)apexMessage(error.message);else apexMessage("Saved to your watchlist.")}
 async function apexWallet(){
- const top=byId("coinTop"),balance=byId("balance"),note=document.querySelector("#rewards .empty-note");
+ const top=byId("coinTop"),balance=byId("balance"),note=byId("walletStatus");
  if(!apexUser){if(top)top.textContent="—";if(balance)balance.textContent="—";if(note)note.textContent="Sign in with a registered account to view your secure wallet.";return}
  const {data,error}=await apexDb.from("apex_coin_wallets").select("balance").eq("user_id",apexUser.id).maybeSingle();
  if(error){if(note)note.textContent="Wallet could not load: "+error.message;return}
- const amount=Number(data?.balance||0);if(top)top.textContent=amount.toLocaleString();if(balance)balance.textContent=amount.toLocaleString();if(note)note.textContent="Balance synced from your APEX account.";
+ const amount=Number(data?.balance||0);if(top)top.textContent=amount.toLocaleString();if(balance)balance.textContent=amount.toLocaleString();if(note)note.textContent="Wallet balance synced securely from your APEX account.";
 }
 async function claimDaily(){
  if(!apexUser){apexMessage("Sign in with a registered account to claim coins.");location.href="auth.html";return}
  const buttons=[...document.querySelectorAll("#rewards button.primary")];buttons.forEach(b=>b.disabled=true);
- const {data,error}=await apexDb.functions.invoke("claim-apex-coins",{body:{reward_key:"daily_checkin"}});
- buttons.forEach(b=>b.disabled=false);
- if(error){apexMessage(error.message||"Reward claim failed.");return}
- if(data?.error){apexMessage(data.error);return}
- apexMessage(data?.message||"Daily reward request processed.");await apexWallet();
+ try{
+  const {data,error}=await apexDb.functions.invoke("claim-apex-coins",{body:{reward_key:"daily_checkin"}});
+  if(error){apexMessage(error.message||"Reward claim failed.");return}
+  if(data?.error){apexMessage(data.error);return}
+  if(data?.already_claimed){apexMessage("Today's daily reward has already been claimed.");}
+  else if(data?.ok){apexMessage("Daily reward claimed: +"+Number(data.amount||10)+" coins.");}
+  else{apexMessage("Reward request processed. Check your wallet balance.");}
+  await apexWallet();
+ }finally{buttons.forEach(b=>b.disabled=false)}
 }
 window.claimDaily=claimDaily;
 window.redeem=()=>apexMessage("Reward redemption is not configured on the server yet. No coins were deducted.");
