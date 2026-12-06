@@ -13,7 +13,11 @@ for (const file of required) {
   assert.ok(fs.existsSync(file), `Missing Supabase source file: ${file}`);
 }
 
-const auth = fs.readFileSync("auth.html", "utf8");\nassert.match(auth, /supportedOtpTypes = new Set\(\["signup", "invite", "magiclink", "recovery", "email_change"\]\)/);\nassert.match(auth, /verifyOtp\(\{ token_hash: tokenHash, type: otpType \}\)/);\n\nconst config = fs.readFileSync("supabase/config.toml", "utf8");
+const auth = fs.readFileSync("auth.html", "utf8");
+assert.match(auth, /supportedOtpTypes = new Set\(\["signup", "invite", "magiclink", "recovery", "email_change"\]\)/);
+assert.match(auth, /verifyOtp\(\{ token_hash: tokenHash, type: otpType \}\)/);
+
+const config = fs.readFileSync("supabase/config.toml", "utf8");
 assert.match(config, /\[functions\.admin-publish-video\][\s\S]*?verify_jwt\s*=\s*false/);
 assert.match(config, /\[functions\.claim-apex-coins\][\s\S]*?verify_jwt\s*=\s*true/);
 assert.match(config, /\[functions\.video-playback\][\s\S]*?verify_jwt\s*=\s*true/);
