@@ -1,8 +1,8 @@
 {
-  "name": "apex-ai-drama",
+  "name": "apex-stream",
   "version": "1.0.0",
   "private": true,
-  "description": "APEX AI DRAMA Android packaging project",
+  "description": "APEX STREAM coin-based streaming app and Android packaging project",
   "scripts": {
     "android:sync": "cap sync android",
     "android:build:bridge": "esbuild auth-bridge.js --bundle --format=iife --outfile=www/auth-bridge.bundle.js",
