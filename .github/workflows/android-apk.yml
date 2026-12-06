@@ -33,10 +33,8 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'\n          cache: gradle
-
-      - name: Configure Gradle dependency cache
-        uses: gradle/actions/setup-gradle@v4
+          java-version: '21'
+          cache: gradle
 
       - name: Install exact npm dependencies
         run: npm ci --no-audit --no-fund
