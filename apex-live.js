@@ -123,7 +123,7 @@ async function apexLoadDramas(){
  const hero=document.querySelector(".hero");hero.dataset.dramaId=featured.id;document.querySelector(".hero h1").textContent=featured.title;document.querySelector(".hero p").textContent=featured.synopsis||"Watch this published Apex Studio drama.";
  document.querySelector(".hero .meta").innerHTML="<span>"+(episode?"Episode "+episode.episode_number:"No published episode")+"</span><i class='dot'></i><span>"+safeText((featured.genres||[]).join(" · "))+"</span>";
  if(featured.poster_url&&/^https:\/\//i.test(featured.poster_url))hero.style.backgroundImage='linear-gradient(90deg,#08090df2 0%,#08090da8 47%,#08090d15 100%),url("'+featured.poster_url.replace(/["\\]/g,"")+'")';
- const buttons=hero.querySelectorAll("button");if(buttons[0])buttons[0].onclick=()=>episode?apexPlay(episode.id,featured.title+" · Episode "+episode.episode_number):apexMessage("No published episode available.");if(buttons[1])buttons[1].onclick=()=>apexSaveDrama(featured.id);
+ const buttons=hero.querySelectorAll("button");if(buttons[0])buttons[0].onclick=()=>episode?apexOpenDramaDetails(featured):apexMessage("No published episode available.");if(buttons[1])buttons[1].onclick=()=>apexSaveDrama(featured.id);
  host.querySelectorAll("[data-apex-drama]").forEach(button=>button.onclick=()=>{const drama=apexDramas.find(d=>d.id===button.dataset.apexDrama);apexOpenDramaDetails(drama)});
 }
 async function apexLoadShorts(){
