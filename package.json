@@ -4,13 +4,16 @@
   "private": true,
   "description": "APEX AI DRAMA Android packaging project",
   "scripts": {
-    "android:sync": "cap sync android"
+    "android:sync": "cap sync android",
+    "android:build:bridge": "esbuild auth-bridge.js --bundle --format=iife --outfile=www/auth-bridge.bundle.js"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
+    "@capacitor/app": "^7.1.0",
     "@capacitor/core": "^7.4.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "^7.4.3"
+    "@capacitor/cli": "^7.4.3",
+    "esbuild": "^0.25.0"
   }
 }
