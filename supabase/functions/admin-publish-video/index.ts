@@ -104,8 +104,20 @@ Deno.serve(async(req:Request)=>{
     const {data:inbox,error:inboxError}=await admin.from("telegram_upload_inbox").select("id,status,media_kind,storage_path").eq("id",inboxId).maybeSingle();
     if(inboxError) throw inboxError;
     if(!inbox)return json({error:"Upload not found"},404);
-    if(inbox.status==="processed")return json({error:"Upload has already been published"},409);
     if(inbox.media_kind!=="video"||!inbox.storage_path)return json({error:"Video has not finished storing and cannot be published yet"},409);
+    if(inbox.status==="processed"){
+      const {data:source,error:sourceLookupError}=await admin.from("episode_private_sources")
+        .select("episode_id").eq("bucket_id",BUCKET).eq("object_path",inbox.storage_path).maybeSingle();
+      if(sourceLookupError)throw sourceLookupError;
+      if(source){
+        const {data:published,error:publishedLookupError}=await admin.from("episodes")
+          .select("id,drama_id,status").eq("id",source.episode_id).maybeSingle();
+        if(publishedLookupError)throw publishedLookupError;
+        if(published?.status==="published")
+          return json({ok:true,already_published:true,drama_id:published.drama_id,episode_id:published.id,published_by:user.id});
+      }
+      return json({error:"Upload is marked processed but no published episode source was found. Admin review is required."},409);
+    }
     let targetDramaId=dramaId;let createdDrama=false;
     if(targetDramaId){
       const {data:drama,error}=await admin.from("dramas").select("id").eq("id",targetDramaId).maybeSingle();
@@ -114,26 +126,52 @@ Deno.serve(async(req:Request)=>{
       const {data:drama,error}=await admin.from("dramas").insert({title,synopsis:description||null,rights_holder:rightsHolder||null,status:"draft"}).select("id").single();
       if(error)throw error;targetDramaId=drama.id;createdDrama=true;
     }
-    const {data:existingEpisode,error:lookupError}=await admin.from("episodes").select("id,status").eq("drama_id",targetDramaId).eq("season_number",1).eq("episode_number",episodeNumber).maybeSingle();
+    const {data:existingEpisode,error:lookupError}=await admin.from("episodes")
+      .select("id,status,source_storage_path").eq("drama_id",targetDramaId)
+      .eq("season_number",1).eq("episode_number",episodeNumber).maybeSingle();
     if(lookupError)throw lookupError;
     let episodeId:string;
+    let alreadyPublished=false;
     if(existingEpisode){
-      if(existingEpisode.status!=="draft")return json({error:"This episode number is already published. Choose another number or review the existing episode."},409);
-      episodeId=existingEpisode.id;
+      if(existingEpisode.status==="published"){
+        if(existingEpisode.source_storage_path!==inbox.storage_path)
+          return json({error:"This episode number is already published from a different video. Review the existing episode before replacing it."},409);
+        episodeId=existingEpisode.id;
+        alreadyPublished=true;
+      }else if(existingEpisode.status!=="draft"){
+        return json({error:"This episode is not in a publishable draft state. Admin review is required."},409);
+      }else{
+        episodeId=existingEpisode.id;
+      }
     }else{
-      const {data:newEpisode,error:episodeError}=await admin.from("episodes").insert({drama_id:targetDramaId,season_number:1,episode_number:episodeNumber,title,synopsis:description||null,duration_seconds:durationSeconds,status:"draft"}).select("id").single();
+      const {data:newEpisode,error:episodeError}=await admin.from("episodes").insert({
+        drama_id:targetDramaId,season_number:1,episode_number:episodeNumber,
+        title,synopsis:description||null,duration_seconds:durationSeconds,status:"draft"
+      }).select("id").single();
       if(episodeError)throw episodeError;
       episodeId=newEpisode.id;
     }
-    const {error:sourceError}=await admin.from("episode_private_sources").upsert({episode_id:episodeId,bucket_id:BUCKET,object_path:inbox.storage_path},{onConflict:"episode_id"});
+    const {error:sourceError}=await admin.from("episode_private_sources").upsert(
+      {episode_id:episodeId,bucket_id:BUCKET,object_path:inbox.storage_path},
+      {onConflict:"episode_id"}
+    );
     if(sourceError)throw sourceError;
-    const {error:episodeUpdateError}=await admin.from("episodes").update({title,synopsis:description||null,duration_seconds:durationSeconds,status:"published",source_storage_path:inbox.storage_path,updated_at:new Date().toISOString()}).eq("id",episodeId);
-    if(episodeUpdateError)throw episodeUpdateError;
-    const {error:dramaUpdateError}=await admin.from("dramas").update({status:"published",...(description?{synopsis:description}:{}),...(rightsHolder?{rights_holder:rightsHolder}:{}),updated_at:new Date().toISOString()}).eq("id",targetDramaId);
+    if(!alreadyPublished){
+      const {error:episodeUpdateError}=await admin.from("episodes").update({
+        title,synopsis:description||null,duration_seconds:durationSeconds,
+        status:"published",source_storage_path:inbox.storage_path,updated_at:new Date().toISOString()
+      }).eq("id",episodeId);
+      if(episodeUpdateError)throw episodeUpdateError;
+    }
+    const {error:dramaUpdateError}=await admin.from("dramas").update({
+      status:"published",...(description?{synopsis:description}:{}),
+      ...(rightsHolder?{rights_holder:rightsHolder}:{}),updated_at:new Date().toISOString()
+    }).eq("id",targetDramaId);
     if(dramaUpdateError)throw dramaUpdateError;
-    const {error:updateInboxError}=await admin.from("telegram_upload_inbox").update({status:"processed",last_error:null}).eq("id",inboxId);
+    const {error:updateInboxError}=await admin.from("telegram_upload_inbox")
+      .update({status:"processed",last_error:null}).eq("id",inboxId);
     if(updateInboxError)throw updateInboxError;
-    return json({ok:true,drama_id:targetDramaId,episode_id:episodeId,published_by:user.id});
+    return json({ok:true,already_published:alreadyPublished,drama_id:targetDramaId,episode_id:episodeId,published_by:user.id});
   }catch(error){
     const message=error instanceof Error?error.message:"Request failed";
     const status=message==="Unauthorized"?401:message==="Forbidden"?403:500;
