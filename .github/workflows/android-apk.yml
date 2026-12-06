@@ -34,7 +34,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: gradle
 
       - name: Install exact npm dependencies
         run: npm ci --no-audit --no-fund
