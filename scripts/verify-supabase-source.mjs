@@ -70,14 +70,14 @@ assert.match(migration, /revoke insert, update, delete on public\.apex_watch_his
 const redemption = fs.readFileSync("supabase/migrations/20261206183000_harden_episode_coin_redemption.sql", "utf8");
 assert.match(redemption, /v_price is null or v_price < 0/i);
 assert.match(redemption, /for update/i);
-assert.match(redemption, /revoke all on function public\\.redeem_apex_episode\\(uuid\\) from anon/i);
-assert.match(redemption, /grant execute on function public\\.redeem_apex_episode\\(uuid\\) to authenticated/i);
+assert.match(redemption, /revoke all on function public\.redeem_apex_episode\(uuid\) from anon/i);
+assert.match(redemption, /grant execute on function public\.redeem_apex_episode\(uuid\) to authenticated/i);
 
 const player = fs.readFileSync("apex-live.js", "utf8");
 assert.match(player, /async function apexPlayWithCoinGate/);
-assert.match(player, /apexPlayWithCoinGate\\(short\\.episode_id/);
-assert.match(player, /apexPlayWithCoinGate\\(episode\\.id/);
-assert.match(player, /apexPlayWithCoinGate\\(item\\.episode_id/);
-assert.match(player, /apexPlayWithCoinGate\\(data\\.episode_id/);
+assert.match(player, /apexPlayWithCoinGate\(short\.episode_id/);
+assert.match(player, /apexPlayWithCoinGate\(episode\.id/);
+assert.match(player, /apexPlayWithCoinGate\(item\.episode_id/);
+assert.match(player, /apexPlayWithCoinGate\(data\.episode_id/);
 
 console.log("Supabase source files and security invariants verified.");
