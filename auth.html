@@ -18,10 +18,10 @@ async function handleNativeAuthUrl(rawUrl){
    const url=new URL(rawUrl);
    if(url.protocol!=="apexai:"||url.hostname!=="auth")return;
    const query=url.searchParams;
-   const hash=new URLSearchParams(url.hash.replace(/^#/,"").replace(/^\\?/,""));
+   const hash=new URLSearchParams(url.hash.replace(/^#/,"").replace(/^\?/,""));
    const param=name=>query.get(name)||hash.get(name);
    const errorDescription=param("error_description")||param("error");
-   if(errorDescription){notice(decodeURIComponent(errorDescription.replace(/\\+/g," ")));return}
+   if(errorDescription){notice(decodeURIComponent(errorDescription.replace(/\+/g," ")));return}
    const accessToken=param("access_token"),refreshToken=param("refresh_token");
    const code=param("code"),tokenHash=param("token_hash");
    const authType=param("type")||"";
