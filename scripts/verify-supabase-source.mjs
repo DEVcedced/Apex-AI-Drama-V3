@@ -95,3 +95,10 @@ const anonWriteHardening = fs.readFileSync("supabase/migrations/20261206191000_r
 assert.match(anonWriteHardening, /revoke insert, update, delete on all tables in schema public from anon/i);
 assert.match(anonWriteHardening, /alter default privileges for role postgres in schema public/i);
 assert.match(anonWriteHardening, /revoke insert, update, delete on tables from anon/i);
+
+const watchEntitlement = fs.readFileSync("supabase/migrations/20261206193000_secure_watch_history_entitlement_and_private_reads.sql", "utf8");
+assert.match(watchEntitlement, /revoke select on table[\\s\\S]*public\\.apex_watch_history[\\s\\S]*from anon/i);
+assert.match(watchEntitlement, /apex_episode_unlocks/);
+assert.match(watchEntitlement, /Unlock this episode with coins before recording playback/);
+assert.match(watchEntitlement, /revoke all on function public\\.record_apex_episode_view\\(uuid, integer, boolean\\) from public, anon/i);
+assert.match(watchEntitlement, /grant execute on function public\\.record_apex_episode_view\\(uuid, integer, boolean\\) to authenticated/i);
