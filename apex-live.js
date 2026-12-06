@@ -60,7 +60,7 @@ window.claimDaily=claimDaily;
 window.redeem=()=>apexMessage("Reward redemption is not configured on the server yet. No coins were deducted.");
 async function apexProfile(){
  const profileName=byId("profileName"),email=byId("profileEmail");
- if(!apexUser){if(profileName)profileName.textContent="Guest viewer";if(email)email.textContent="Sign in to sync watchlist, history and coins.";return}
+ if(!apexUser){if(profileName)profileName.textContent="Guest viewer";if(email)email.textContent="Sign in to sync watchlist, history and coins.";const cont=byId("continueCard");if(cont){cont.querySelector("b").textContent="Sign in to sync your watch history";cont.querySelector("small").textContent="Your recent episodes will appear here.";cont.querySelector("button").onclick=()=>location.href="auth.html"}return}
  if(profileName)profileName.textContent=apexUser.user_metadata?.display_name||"APEX viewer";if(email)email.textContent=apexUser.email||"Signed in";
  const authButton=document.querySelector("#profile .profile-panel .primary");if(authButton){authButton.textContent="Account active";authButton.onclick=()=>apexMessage("Your APEX account is signed in.")}let signOut=byId("apexSignOut");if(!signOut){signOut=document.createElement("button");signOut.id="apexSignOut";signOut.className="secondary";signOut.textContent="Sign out";document.querySelector("#profile .profile-panel > div").appendChild(signOut)}signOut.onclick=async()=>{await apexDb.auth.signOut();location.reload()}
  const {data}=await apexDb.from("apex_watch_history").select("episode_id,last_position_seconds,completed,episodes(episode_number,dramas(title))").eq("user_id",apexUser.id).order("updated_at",{ascending:false}).limit(1).maybeSingle();
