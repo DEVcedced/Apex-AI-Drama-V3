@@ -6,7 +6,7 @@ insert into public.apex_coin_transactions (
 select
   c.user_id,
   c.amount,
-  'daily_checkin',
+  'daily_reward',
   c.id,
   'Daily check-in reward',
   c.created_at
@@ -65,7 +65,7 @@ begin
   values (
     v_user_id,
     v_amount,
-    'daily_checkin',
+    'daily_reward',
     v_claim_id,
     'Daily check-in reward'
   );
