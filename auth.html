@@ -29,7 +29,7 @@ $("forgot").addEventListener("click",async()=>{
  finally{$("forgot").disabled=false}
 });
 $("accountForm").addEventListener("submit",async e=>{
- e.preventDefault();const email=$("email").value.trim(),password=$("password").value;
+ e.preventDefault();const email=$("email").value.trim().toLowerCase(),password=$("password").value;
  $("submit").disabled=true;$("submit").textContent="Please wait…";
  try{
   if(mode==="reset"){
@@ -43,11 +43,22 @@ $("accountForm").addEventListener("submit",async e=>{
   }else{
    const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;if(data.session)location.href="index.html";
   }
- }catch(err){notice(err.message||"Authentication failed. Check your details and try again.");}
+ }catch(err){
+  const code=err.code||err.name||"",message=String(err.message||"");
+  if(code==="email_not_confirmed"||/email not confirmed/i.test(message)){
+   notice("Your email address is not verified yet. Open the verification email sent by APEX, complete verification, then sign in. Check your spam folder too.");
+  }else if(code==="invalid_credentials"||/invalid login credentials/i.test(message)){
+   notice("Supabase could not verify this email and password. Check the email spelling and password. If you just registered, verify your email first. You can use Forgot password to set a new password.");
+  }else if(code==="user_not_found"){
+   notice("No account was found for this email. Check the spelling or create an account.");
+  }else{
+   notice(message||"Authentication failed. Check your connection and try again.");
+  }
+ }
  finally{$("submit").disabled=false;$("submit").textContent=mode==="reset"?"Update password":mode==="register"?"Create account":"Sign in"}
 });
 const recoveryMode=new URLSearchParams(location.search).get("mode")==="reset"||location.hash.includes("type=recovery");
 if(recoveryMode)setMode("reset");
 db.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"){setMode("reset")}});
 db.auth.getSession().then(({data})=>{if(data.session&&!recoveryMode)location.href="index.html";});
-</script>></body></html>
+</script></body></html>
