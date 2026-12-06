@@ -52,8 +52,8 @@ async function apexPlay(episodeId,title,start=0,end=null){
  if(error||!data?.playback_url){byId("apexPlayerStatus").textContent=error?.message||data?.error||"Playback is unavailable.";return}
  video.src=data.playback_url;
  video.onloadedmetadata=()=>{const duration=Number(video.duration)||0,requested=Math.max(0,Number(start)||0);video.currentTime=duration?Math.min(requested,Math.max(0,duration-0.25)):requested;byId("apexPlayerStatus").textContent="Secure stream · temporary playback link";video.play().catch(()=>{})};
- video.ontimeupdate=()=>{if(end!==null&&Number.isFinite(Number(end))&&Number(end)>0&&video.currentTime>=Number(end)){video.pause();apexSaveProgress(true,true)}else if(Math.floor(video.currentTime)%15===0)apexSaveProgress(false)};
- video.onended=()=>apexSaveProgress(true,true);
+ video.ontimeupdate=()=>{if(end!==null&&Number.isFinite(Number(end))&&Number(end)>0&&video.currentTime>=Number(end)){video.pause();apexSaveProgress(false,true)}else if(Math.floor(video.currentTime)%15===0)apexSaveProgress(false)};
+ video.onended=()=>apexSaveProgress(end===null||end===undefined,true);
  video.onerror=()=>{byId("apexPlayerStatus").textContent="The video stream could not be loaded. Close the player and try again."};
 }
 async function apexSaveProgress(completed,force=false){
